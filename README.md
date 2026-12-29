@@ -1,6 +1,8 @@
 # QPAIN-2027-Audit
 
-# Auditing the Clinical Readiness of AI Diagnostics in Low-Resource Settings: A Domain Shift and Edge-Deployment Study 
+# Auditing Quantised Renal CT Classifiers for Edge Deployment in Resource-Limited Settings: Leakage-Audited Partitioning, Calibration Transfer, Cross-ISA CPU Latency, and Saliency Drift
+ 
+ Auditing the Clinical Readiness of AI Diagnostics in Low-Resource Settings: A Domain Shift and Edge-Deployment Study 
 
 The Profile
 The Deliverable: A 4-6 page IEEE double-blind conference paper.

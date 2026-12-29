@@ -1,0 +1,2061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="figure">
+  <title>Accuracy Isn't Safety: Quantization, Calibration, and Efficiency in Medical Imaging AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Roboto+Mono:wght@100..700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces (Figure) */
+      --background: #ffffff;
+      --surface-container-low: #f7f7f7;
+      --surface-container: #f2f2f2;
+      --surface-container-high: #ececec;
+
+      /* Ink */
+      --on-surface: #121212;
+      --on-surface-variant: #5f5f5f;
+
+      /* Rules */
+      --outline: #8a8a8a;
+      --outline-variant: #e3e3e3;
+
+      /* Accents */
+      --primary: #121212;
+      --on-primary: #ffffff;
+      --primary-container: #e8e8e8;
+      --on-primary-container: #121212;
+      --secondary: #1f5fa8;
+      --tertiary: #b43c0b;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #e8590c;
+      --data-2: #2f6db5;
+      --data-3: #1b8a6b;
+      --data-4: #8e5bb5;
+      --data-context: #c4c4c4;
+
+      /* Fonts */
+      --font-headline: 'Schibsted Grotesk', sans-serif;
+      --font-body: 'Newsreader', serif;
+      --font-label: 'Roboto Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --ink-rule: 1px solid var(--on-surface);
+      --ink-rule-heavy: 2px solid var(--on-surface);
+      --hairline: 1px solid var(--outline-variant);
+      --grid-dash: 2 3;
+      --story-stroke: 3px;
+      --compare-stroke: 2px;
+      --context-stroke: 1.4px;
+      --bar-height: 6px;
+      --highlight-1: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-1) 15%, var(--background)) 60%);
+      --highlight-2: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-2) 15%, var(--background)) 60%);
+      --highlight-3: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-3) 15%, var(--background)) 60%);
+
+      /* Shared semantic & focus tokens */
+      --positive: #1b8a6b;
+      --warning: #b43c0b;
+      --focus: #121212;
+
+      /* Narrative Type Scale */
+      --display-size: clamp(2.25rem, 1.35rem + 3.6vw, 4rem);
+      --headline-size: clamp(1.625rem, 1.15rem + 1.8vw, 2.375rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+      --body-size: clamp(1.0625rem, 1rem + 0.22vw, 1.1875rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Page layout */
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Reading column vs breakout figure width */
+    .prose-col {
+      max-width: 66ch;
+    }
+
+    /* Masthead / Hero */
+    .masthead {
+      border-top: var(--ink-rule-heavy);
+      padding-top: var(--space-lg);
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--hairline);
+    }
+    .kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--tertiary);
+      margin: 0 0 var(--space-sm) 0;
+    }
+    h1.display-title {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: var(--display-size);
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-md) 0;
+      max-width: 22ch;
+    }
+    .deck {
+      font-family: var(--font-body);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(1.125rem, 1.04rem + 0.35vw, 1.3125rem);
+      line-height: 1.5;
+      color: var(--on-surface-variant);
+      max-width: 62ch;
+      margin: 0 0 var(--space-lg) 0;
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-lg);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Section typography */
+    section.essay-section {
+      margin-top: var(--space-xl);
+      display: grid;
+      gap: var(--space-lg);
+    }
+    h2.section-heading {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--headline-size);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      color: var(--on-surface);
+      margin: 0;
+      max-width: 34ch;
+    }
+    h3.sub-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-xs) 0;
+    }
+    p {
+      margin: 0 0 var(--space-md) 0;
+    }
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Color-keyed highlights in prose */
+    .hl-1 {
+      background: var(--highlight-1);
+      color: var(--tertiary);
+      font-weight: 500;
+      padding: 0 var(--space-xs);
+    }
+    .hl-2 {
+      background: var(--highlight-2);
+      color: var(--secondary);
+      font-weight: 500;
+      padding: 0 var(--space-xs);
+    }
+    .hl-3 {
+      background: var(--highlight-3);
+      color: var(--positive);
+      font-weight: 500;
+      padding: 0 var(--space-xs);
+    }
+
+    /* Ink-ruled stat row */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-lg);
+      margin-top: var(--space-sm);
+    }
+    .stat {
+      border-top: var(--ink-rule);
+      padding-top: var(--space-sm);
+      border-radius: var(--rounded-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .stat-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .stat-value {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: clamp(1.625rem, 1.35rem + 0.9vw, 2.25rem);
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+    .stat-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+    }
+    .stat-delta.compare {
+      color: var(--secondary);
+    }
+    .stat-delta.positive {
+      color: var(--positive);
+    }
+    .stat-bar {
+      height: var(--bar-height);
+      background: var(--surface-container-high);
+      margin-top: var(--space-xs);
+      width: 100%;
+    }
+    .stat-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--data-1);
+      transition: width var(--dur-long) var(--ease-out);
+    }
+    .stat-bar.compare > span {
+      background: var(--data-2);
+    }
+    .stat-bar.positive > span {
+      background: var(--data-3);
+    }
+
+    /* Figure container (Newsroom chart furniture) */
+    .figure-block {
+      border-top: var(--ink-rule);
+      border-bottom: var(--hairline);
+      padding: var(--space-lg) 0 var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .figure-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+    }
+    .chart-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      color: var(--on-surface);
+      margin: 0;
+    }
+    .chart-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin: var(--space-xs) 0 0 0;
+    }
+    .source {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+
+    /* Controls */
+    .controls-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      align-items: end;
+      background: var(--surface-container-low);
+      padding: var(--space-md);
+      border: var(--hairline);
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    button.tab-btn, button.action-btn {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline);
+      background: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    button.tab-btn:hover, button.action-btn:hover {
+      background: var(--surface-container);
+      border-color: var(--on-surface);
+    }
+    button.tab-btn[aria-pressed="true"] {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    button.action-btn.primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    button.action-btn.primary:hover {
+      background: var(--on-surface-variant);
+      border-color: var(--on-surface-variant);
+    }
+
+    select.fig-select {
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: var(--space-xs) 2.25rem var(--space-xs) var(--space-sm);
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+    }
+
+    /* Sliders */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+    }
+    input[type="range"].fig-slider {
+      width: 170px;
+      accent-color: var(--primary);
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .slider-readout {
+      font-family: var(--font-label);
+      font-size: 0.9375rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      min-width: 4.5ch;
+      color: var(--on-surface);
+    }
+
+    /* Chart SVG wrappers */
+    .chart-stage {
+      width: 100%;
+      min-height: 310px;
+      position: relative;
+    }
+    .chart-stage svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+    .gridline {
+      stroke: var(--outline-variant);
+      stroke-width: 1;
+      stroke-dasharray: var(--grid-dash);
+    }
+    .baseline {
+      stroke: var(--on-surface);
+      stroke-width: 1;
+    }
+    .axis-text {
+      font-family: var(--font-label);
+      font-size: 11px;
+      fill: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .direct-label {
+      font-family: var(--font-label);
+      font-size: 11.5px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .series-context { stroke: var(--data-context); stroke-width: var(--context-stroke); fill: none; }
+    .series-compare { stroke: var(--data-2); stroke-width: var(--compare-stroke); fill: none; stroke-linejoin: round; stroke-linecap: round; }
+    .series-story { stroke: var(--data-1); stroke-width: var(--story-stroke); fill: none; stroke-linejoin: round; stroke-linecap: round; }
+    .series-positive { stroke: var(--data-3); stroke-width: var(--compare-stroke); fill: none; stroke-linejoin: round; stroke-linecap: round; }
+
+    /* Interactive inspection readout bar */
+    .inspect-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--space-sm) var(--space-lg);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border-left: 3px solid var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      min-height: 44px;
+    }
+
+    /* Two-column asymmetric layout for split figures */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+    .split-grid-equal {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    /* Tables (Figure style: no vertical lines, no zebra fills, ink rule under header, hairlines between rows) */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table.fig-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9375rem;
+    }
+    table.fig-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--ink-rule);
+      white-space: nowrap;
+    }
+    table.fig-table th.num, table.fig-table td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    table.fig-table td {
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+    }
+    table.fig-table tbody tr {
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    table.fig-table tbody tr:hover {
+      background-color: var(--surface-container-low);
+    }
+    table.fig-table tbody tr[aria-selected="true"] {
+      background-color: var(--surface-container);
+    }
+    .tag-chip {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+      border-radius: var(--rounded-full);
+      white-space: nowrap;
+    }
+    .table-note {
+      display: block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-top: var(--space-xs);
+    }
+    .table-mono {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+    }
+    .num-story {
+      color: var(--tertiary);
+      font-weight: 500;
+    }
+    .num-compare {
+      color: var(--secondary);
+      font-weight: 500;
+    }
+    .tag-chip.story {
+      background: color-mix(in srgb, var(--data-1) 14%, var(--background));
+      color: var(--tertiary);
+    }
+    .tag-chip.compare {
+      background: color-mix(in srgb, var(--data-2) 14%, var(--background));
+      color: var(--secondary);
+    }
+    .tag-chip.positive {
+      background: color-mix(in srgb, var(--data-3) 14%, var(--background));
+      color: var(--positive);
+    }
+
+    /* Callout / Methodology box */
+    .method-aside {
+      background: var(--surface-container-low);
+      border-left: 2px solid var(--on-surface);
+      padding: var(--space-md) var(--space-lg);
+      font-size: 0.96875rem;
+    }
+    .method-aside .control-label {
+      display: block;
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Interactive deployment matrix output */
+    .recommendation-panel {
+      border-top: var(--ink-rule-heavy);
+      background: var(--surface-container-low);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    /* Collapsible secondary detail */
+    details.inline-detail {
+      border-top: var(--hairline);
+      border-bottom: var(--hairline);
+      padding: var(--space-sm) 0;
+    }
+    details.inline-detail summary {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--secondary);
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      list-style: none;
+    }
+    details.inline-detail summary::-webkit-details-marker {
+      display: none;
+    }
+    details.inline-detail summary::before {
+      content: '+ ';
+      margin-right: var(--space-xs);
+      font-weight: 700;
+    }
+    details.inline-detail[open] summary::before {
+      content: '− ';
+    }
+    .detail-body {
+      padding: var(--space-sm) 0 var(--space-md);
+      font-size: 0.96875rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Sources footer */
+    footer.sources-footer {
+      margin-top: var(--space-2xl);
+      border-top: var(--ink-rule-heavy);
+      padding-top: var(--space-lg);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .sources-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md) var(--space-lg);
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .sources-list li {
+      border-top: var(--hairline);
+      padding-top: var(--space-sm);
+      font-size: 0.9375rem;
+    }
+    .source-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      display: block;
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Scroll reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Mobile breakpoint */
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-lg);
+      }
+      .split-grid,
+      .split-grid-equal {
+        grid-template-columns: 1fr;
+        gap: var(--space-lg);
+      }
+      input[type="range"].fig-slider {
+        width: 130px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- MASTHEAD -->
+    <header class="masthead">
+      <p class="kicker">Empirical Research Synthesis · Clinical AI Deployment</p>
+      <h1 class="display-title">Accuracy Isn’t Safety: Bridging Calibration and Efficiency in Medical Imaging</h1>
+      <p class="deck">
+        Benchmarking studies across brain MRI, chest radiography, dermoscopy, and renal CT show why high AUROC obscures silent probability failures—and how quantization-aware training, temperature scaling, and lightweight architectural design restore clinical reliability.
+      </p>
+      <div class="meta-strip">
+        <span>6 peer-reviewed &amp; benchmark studies (2023–2026)</span>
+        <span>8 vision backbones evaluated across FP32, FP16, INT8-PTQ &amp; INT8-QAT</span>
+        <span>Focus: Discrimination, Calibration (ECE &amp; Brier), and Edge Latency</span>
+      </div>
+    </header>
+
+    <!-- HEADLINE STATS -->
+    <section aria-label="Key empirical benchmarks" class="reveal visible">
+      <div class="stat-row">
+        <div class="stat">
+          <span class="stat-label">BrainMRI ECE under INT8-PTQ</span>
+          <span class="stat-value">0.2516</span>
+          <span class="stat-delta">37.6× worse than FP32 (0.0067)</span>
+          <div class="stat-bar"><span style="width: 85%;"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">ChestXray ECE recovered by QAT</span>
+          <span class="stat-value">0.0296</span>
+          <span class="stat-delta compare">vs. 0.2841 under INT8-PTQ (FBGEMM)</span>
+          <div class="stat-bar compare"><span style="width: 11%;"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Peak CPU Batch-1 Speedup</span>
+          <span class="stat-value">5.62×</span>
+          <span class="stat-delta positive">DenseNet-121 INT8 vs. 1.03× EfficientNet-B0</span>
+          <div class="stat-bar positive"><span style="width: 78%;"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Renal Malignancy AUC (External)</span>
+          <span class="stat-value">0.934</span>
+          <span class="stat-delta compare">Blending ensemble vs. 0.783 Bosniak-2019</span>
+          <div class="stat-bar compare"><span style="width: 93%;"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: QUANTIZATION RELIABILITY GAP -->
+    <section class="essay-section reveal" id="sec-quantization">
+      <div class="prose-col">
+        <h2 class="section-heading">Post-training INT8 quantization breaks calibration long before it breaks GPU parity</h2>
+        <p>
+          Clinical deployment forces deep vision models off cloud GPUs and onto hospital CPUs or edge workstations. While mixed-precision FP16 inference tracks full FP32 weights closely across medical tasks, compressing weights and activations into 256 discrete 8-bit integer levels via <span class="hl-1">INT8 Post-Training Quantization (PTQ)</span> causes sharp, architecture-dependent reliability failures.
+        </p>
+        <p>
+          In an eight-backbone evaluation across BrainMRI, ChestXray, and SkinCancer by Ozdemir and Li (2026), naive PTQ caused Expected Calibration Error (ECE) on BrainMRI to jump from 0.0067 to 0.2516 and Brier score to surge from 0.0164 to 0.5287. Crucially, a model can still rank obvious positives reasonably well while outputting wildly distorted probabilities—such as reporting 95% confidence for a borderline chest finding that the FP32 model scored at 60%. Simulating integer rounding during fine-tuning via <span class="hl-2">INT8 Quantization-Aware Training (QAT)</span> eliminates nearly all of this calibration drift, reducing BrainMRI ECE back to 0.0054–0.0065.
+        </p>
+      </div>
+
+      <!-- INTERACTIVE FIGURE 1 -->
+      <div class="figure-block">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title" id="fig1-title">Mean Calibration Error Across Precision Regimes (8 Backbones)</h3>
+            <p class="chart-sub" id="fig1-sub">Expected Calibration Error (ECE, 15 bins, lower is better) · BrainMRI</p>
+          </div>
+        </div>
+
+        <div class="controls-bar" role="region" aria-label="Precision benchmark controls">
+          <div class="control-group">
+            <span class="control-label">Clinical Dataset</span>
+            <div class="btn-group" id="fig1-dataset-btns">
+              <button type="button" class="tab-btn" aria-pressed="true" onclick="setFig1Dataset('BrainMRI')">BrainMRI</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setFig1Dataset('ChestXray')">ChestXray</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setFig1Dataset('SkinCancer')">SkinCancer</button>
+            </div>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Reliability Metric</span>
+            <div class="btn-group" id="fig1-metric-btns">
+              <button type="button" class="tab-btn" aria-pressed="true" onclick="setFig1Metric('ece')">ECE (↓ better)</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setFig1Metric('brier')">Brier Score (↓ better)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-stage" id="fig1-chart-stage" style="min-height: 300px;"></div>
+
+        <div class="inspect-strip" id="fig1-inspect">
+          <span>Select or hover a precision bar to inspect exact values and relative shift from FP32.</span>
+        </div>
+
+        <p class="source">Source: Ozdemir &amp; Li (CHIL 2026), Table 1. Means computed across 8 ImageNet-pretrained backbones (6 CNNs, 2 Vision Transformers) on held-out validation splits.</p>
+      </div>
+
+      <div class="prose-col">
+        <p>
+          Paired bootstrap testing on macro AUPRC confirms that the degradation is statistically decisive rather than sampling noise: FP32 significantly outperforms INT8-PTQ across all three datasets, whereas FP32 and INT8-QAT remain statistically indistinguishable (within 0.02 to 0.77 percentage points of AUPRC). On dermoscopy (SkinCancer), where class imbalance and subtle lesion boundaries already push baseline ECE to 0.1067, QAT mitigates the worst of PTQ’s failure (0.1240 vs. 0.1677) while leaving a modest residual gap.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 2: BACKBONE SENSITIVITY, RARE CLASSES, AND CPU LATENCY -->
+    <section class="essay-section reveal" id="sec-architectures">
+      <div class="prose-col">
+        <h2 class="section-heading">Lightweight mobile CNNs gain the least CPU speed while losing the most reliability under PTQ</h2>
+        <p>
+          Engineering teams routinely default to compact architectures like MobileNetV2 or EfficientNet-B0 for edge deployment, assuming smaller models quantize cleanly. Empirical CPU benchmarks reveal the opposite trap: under batch-size-1 inference, EfficientNet-B0 and MobileNetV2 achieve the smallest INT8 speedups (<span class="hl-1">1.03× and 1.22×</span>) while suffering the sharpest PTQ accuracy variance. Meanwhile, deeper dense networks like <span class="hl-2">DenseNet-121 (5.62×) and ResNet-50 (3.45×)</span> unlock dramatic integer acceleration with predictable tail latency (p99/p50 ratios between 1.02 and 1.15).
+        </p>
+        <p>
+          Runtime backend selection matters just as much for Vision Transformers. On x86 CPU, PyTorch’s FBGEMM backend executes quantized Transformers in 689–1,154 ms per batch, whereas QNNPACK collapses to over 16,000 ms per batch—more than a 20× slowdown—even though both backends deliver nearly identical discrimination metrics.
+        </p>
+      </div>
+
+      <!-- INTERACTIVE FIGURE 2: SPEEDUP VS COMPRESSION & BACKEND EXPLORER -->
+      <div class="figure-block">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title" id="fig2-title">Single-Image CPU Latency: FP32 vs. INT8-PTQ Across Eight Backbones</h3>
+            <p class="chart-sub" id="fig2-sub">Median batch-size-1 latency (ms, lower is faster) and INT8 throughput speedup on FBGEMM</p>
+          </div>
+        </div>
+
+        <div class="controls-bar" role="region" aria-label="Architecture and backend view controls">
+          <div class="control-group">
+            <span class="control-label">Benchmark View</span>
+            <div class="btn-group" id="fig2-view-btns">
+              <button type="button" class="tab-btn" aria-pressed="true" onclick="setFig2View('latency')">Batch-1 Speedup (ms)</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setFig2View('backend')">FBGEMM vs. QNNPACK (Batch-32)</button>
+            </div>
+          </div>
+          <div class="control-group" id="fig2-ds-group" style="display: none;">
+            <span class="control-label">Backend Dataset</span>
+            <div class="btn-group" id="fig2-ds-btns">
+              <button type="button" class="tab-btn" aria-pressed="true" onclick="setFig2BackendDs('BrainMRI')">BrainMRI</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setFig2BackendDs('ChestXray')">ChestXray</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setFig2BackendDs('SkinCancer')">SkinCancer</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-stage" id="fig2-chart-stage" style="min-height: 320px;"></div>
+
+        <div class="inspect-strip" id="fig2-inspect">
+          <span>Click or hover any architecture row to inspect p50/p99 tail latency and model compression ratio.</span>
+        </div>
+
+        <p class="source">Source: Ozdemir &amp; Li (CHIL 2026), Tables 2 &amp; 4. Measured on an 8-core CPU host with explicit timing around forward passes.</p>
+      </div>
+
+      <!-- PER-CLASS FRAGILITY TABLE -->
+      <div class="split-grid">
+        <div>
+          <h3 class="sub-heading">Aggregate metrics conceal rare-class drops</h3>
+          <p>
+            Even on ResNet-50—one of the more quantization-resilient CNNs—macro averages mask steep per-class vulnerability. On ChestXray, normal and viral pneumonia AUPRC fall by 7.7 to 8.6 points under PTQ; on SkinCancer, infrequent classes such as actinic keratoses (AKIEC) and vascular lesions (VASC) suffer the largest precision-recall degradation before QAT restores them.
+          </p>
+          <p>
+            A similar class-rarity pattern appears in four-class kidney CT triage (Shanker et al., 2026): out of 12,446 scans, small high-contrast kidney stones (1,377 images) account for the lowest per-class coverage (96.1% at confidence threshold 0.70) compared to normal scans (98.4%).
+          </p>
+        </div>
+
+        <div class="figure-block" style="padding-top: var(--space-md);">
+          <div class="controls-bar" style="padding: var(--space-sm) var(--space-md);">
+            <div class="control-group">
+              <span class="control-label">Per-Class Audit (ResNet-50)</span>
+              <div class="btn-group" id="perclass-ds-btns">
+                <button type="button" class="tab-btn" aria-pressed="true" onclick="setPerClassDs('BrainMRI')">BrainMRI</button>
+                <button type="button" class="tab-btn" aria-pressed="false" onclick="setPerClassDs('ChestXray')">ChestXray</button>
+                <button type="button" class="tab-btn" aria-pressed="false" onclick="setPerClassDs('SkinCancer')">SkinCancer</button>
+              </div>
+            </div>
+          </div>
+          <div class="table-wrap" id="perclass-table-wrap"></div>
+          <p class="source">Source: Ozdemir &amp; Li (2026), Table 3. Rare skin classes (AKIEC, VASC) show the sharpest PTQ AUPRC drop.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: CALIBRATION RECOVERY, TEMPERATURE SCALING & CLINICAL TRIAGE -->
+    <section class="essay-section reveal" id="sec-calibration">
+      <div class="prose-col">
+        <h2 class="section-heading">Temperature scaling and calibration-aware training repair probabilities without changing rank order</h2>
+        <p>
+          When retraining with QAT is not feasible or when models cross scanner domains, calibration must be addressed explicitly in both the training objective and post-hoc inference. Shanker et al. (2026) demonstrate that combining weighted cross-entropy, focal loss (to focus gradients on small stones), a differentiable multi-class Brier loss, and feature orthogonality cuts ECE on a tri-branch kidney CT network from 0.020 to 0.007—without sacrificing its 0.999 AUROC.
+        </p>
+        <p>
+          Crucially, across two external hospital scanner cohorts where domain shift nudged ECE up to 0.028 and 0.034, fitting a single post-hoc temperature scalar <em>T</em> on validation logits (<em>p</em><sup>(<em>T</em>)</sup> = softmax(<em>o</em> / <em>T</em>)) cut ECE to <span class="hl-2">0.012 and 0.015</span> while preserving AUROC rank order. When paired with an abstention gate (max <em>p</em><sup>(<em>T</em>)</sup> &ge; 0.70, deferring 2.5% of ambiguous scans to radiologists) or Decision Curve Analysis (He et al., 2023), calibrated probabilities translate directly into higher clinical net benefit than legacy staging rules like Bosniak-2019.
+        </p>
+      </div>
+
+      <!-- INTERACTIVE FIGURE 3: RELIABILITY DIAGRAM & TRIAGE SIMULATOR -->
+      <div class="figure-block">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title">Interactive Reliability Curve &amp; Clinical Triage Gate</h3>
+            <p class="chart-sub" id="fig3-sub">Explore how quantization drift, post-hoc temperature scaling (T), and confidence threshold (τ) alter calibration and abstention</p>
+          </div>
+        </div>
+
+        <div class="controls-bar" role="region" aria-label="Calibration simulator controls">
+          <div class="control-group">
+            <label class="control-label" for="calib-preset">Empirical Scenario</label>
+            <select class="fig-select" id="calib-preset" onchange="setCalibPreset(this.value)">
+              <option value="chest_ptq">ResNet-50 ChestXray: INT8-PTQ Drift (Ozdemir 2026)</option>
+              <option value="brain_ptq">ResNet-50 BrainMRI: INT8-PTQ Drift (Ozdemir 2026)</option>
+              <option value="skin_ptq">ResNet-50 SkinCancer: Baseline vs. PTQ (Ozdemir 2026)</option>
+              <option value="kidney_ext">Kidney CT External Site-B: Pre/Post Temp (Shanker 2026)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="temp-slider">Temperature Scaling (T)</label>
+            <div class="slider-wrap">
+              <input type="range" id="temp-slider" class="fig-slider" min="0.50" max="2.50" step="0.05" value="1.00" oninput="onTempSlider(this.value)">
+              <span class="slider-readout" id="temp-readout">1.00</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="tau-slider">Abstention Gate (τ)</label>
+            <div class="slider-wrap">
+              <input type="range" id="tau-slider" class="fig-slider" min="0.50" max="0.95" step="0.01" value="0.70" oninput="onTauSlider(this.value)">
+              <span class="slider-readout" id="tau-readout">0.70</span>
+            </div>
+          </div>
+
+          <button type="button" class="action-btn" onclick="resetCalibSim()">Reset Optimal</button>
+        </div>
+
+        <div class="split-grid-equal">
+          <div>
+            <div class="chart-stage" id="fig3-reliability-stage" style="min-height: 310px;"></div>
+            <p class="source">Dashed diagonal = perfect calibration. Curve illustrates bin-wise confidence vs. observed accuracy modeled from empirical ECE benchmarks.</p>
+          </div>
+          <div>
+            <div class="chart-stage" id="fig3-dca-stage" style="min-height: 310px;"></div>
+            <p class="source">Decision Curve Net Benefit comparison grounded in He et al. (2023): Blending Ensemble (AUC 0.934) vs. Bosniak-2019 (AUC 0.783).</p>
+          </div>
+        </div>
+
+        <div class="stat-row" id="fig3-stats" style="margin-top: var(--space-sm);">
+          <div class="stat">
+            <span class="stat-label">Reported Benchmark ECE</span>
+            <span class="stat-value" id="sim-ece-base">0.133</span>
+            <span class="stat-delta" id="sim-ece-note">ResNet-50 INT8-PTQ vs. 0.022 FP32</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Adjusted Reliability ECE (at T)</span>
+            <span class="stat-value" id="sim-ece-adj">0.133</span>
+            <span class="stat-delta compare" id="sim-t-note">Rank order (AUROC) unchanged</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Triage Coverage (at τ)</span>
+            <span class="stat-value" id="sim-coverage">86.4%</span>
+            <span class="stat-delta positive" id="sim-abstain">13.6% routed to specialist review</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: RENAL IMAGING LIGHTWEIGHT & FUSION ARCHITECTURES -->
+    <section class="essay-section reveal" id="sec-renal-architectures">
+      <div class="prose-col">
+        <h2 class="section-heading">Five renal CT studies show how task-specific preprocessing and fusion bypass 3D compute costs</h2>
+        <p>
+          Beyond numerical precision, architectural choices determine whether a model can run in a clinic without massive GPU clusters. Across five kidney CT studies—spanning stone detection, cyst-versus-malignancy stratification, and tumor segmentation—researchers achieve clinical-grade accuracy on modest hardware by replacing brute-force 3D networks with targeted preprocessing, hybrid radiomic-deep fusion, or lightweight 2D pipelines.
+        </p>
+        <p>
+          Each strategy targets a different bottleneck: <span class="hl-1">He et al. (2023)</span> fuse 16 ComBat-harmonized Pyradiomics features with 3 3D-ResNet50 features to outperform Bosniak-2019 staging (AUC 0.934 vs. 0.783, DeLong p &lt; 0.001). <span class="hl-2">Wang et al. (2024)</span> pair YOLOv8n ROI cropping with MobileNetV2 (5.23M parameters, 15 MB) trained on just 8% of the dataset to run in 0.62 seconds on a CPU. <span class="hl-3">Sultana et al. (2025)</span> map grayscale CT slices through CLAHE, Sobel edge filters, and a JET pseudo-color transform before an SE-MobileNetV2 classifier, while Drole et al. (2023) clip Hounsfield Units to [-30, 300] so 2D ResU-Net and Vanilla U-Net segment kidneys (89.17% DSC) and tumors (53.66% DSC) without 3D CNN overhead.
+        </p>
+      </div>
+
+      <!-- INTERACTIVE FIGURE 4: ARCHITECTURE & BENCHMARK EXPLORER -->
+      <div class="figure-block">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title">Renal CT &amp; Clinical Deployment Architecture Explorer</h3>
+            <p class="chart-sub">Filter six peer-reviewed strategies by task or hardware constraint; select any row to inspect pipeline mechanics</p>
+          </div>
+        </div>
+
+        <div class="controls-bar" role="region" aria-label="Study filter controls">
+          <div class="control-group">
+            <span class="control-label">Filter by Clinical Task</span>
+            <div class="btn-group" id="study-filter-btns">
+              <button type="button" class="tab-btn" aria-pressed="true" onclick="setStudyFilter('all')">All Studies (6)</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setStudyFilter('classification')">Classification &amp; Triage</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setStudyFilter('edge')">Edge CPU / Lightweight</button>
+              <button type="button" class="tab-btn" aria-pressed="false" onclick="setStudyFilter('segmentation')">Segmentation</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap" id="studies-table-wrap"></div>
+
+        <div class="method-aside" id="study-detail-panel">
+          <span class="control-label">Selected Pipeline Breakdown</span>
+          <div id="study-detail-content"></div>
+        </div>
+      </div>
+
+      <!-- SHANKER ABLATION & PARETO COMPACT CHART -->
+      <div class="split-grid">
+        <div class="figure-block" style="padding-top: var(--space-md);">
+          <h3 class="chart-title">Loss &amp; Branch Ablation on Kidney CT</h3>
+          <p class="chart-sub">Macro-F1 (%), ECE (↓), and compute footprint across Shanker et al. (2026) variants</p>
+          <div class="chart-stage" id="fig4-ablation-stage" style="min-height: 270px;"></div>
+          <p class="source">Source: Shanker et al. (IJEM 2026), Table 3. Inception-only delivers a 5.6G MACs Pareto option; Full Fusion + Focal + Brier + Orthogonality hits ECE 0.007.</p>
+        </div>
+
+        <div class="prose-col" style="padding-top: var(--space-md);">
+          <h3 class="sub-heading">The Pareto lesson from tri-branch fusion</h3>
+          <p>
+            Shanker et al.’s ablation reveals a practical design choice: fusing VGG (224×224), Inception (299×299), and ViT (168×168) reaches 99.3% accuracy and 0.999 AUROC at 150M parameters and 18.1G MACs, yet an Inception-only branch achieves 98.7% Macro-F1 and 0.998 AUROC using only 24M parameters and 5.6G MACs—nearly one-sixth the parameters.
+          </p>
+          <p>
+            For hospital workstations, the full calibration-aware fusion model with abstention offers maximum safety; for resource-constrained screening or edge devices, a single well-calibrated Inception or MobileNetV2-SE branch preserves almost all discrimination at a fraction of the memory footprint.
+          </p>
+          <details class="inline-detail">
+            <summary>Methodological note: preprocessing &amp; dataset splits across studies</summary>
+            <div class="detail-body">
+              Ozdemir &amp; Li (2026) enforce GroupKFold by patient/lesion ID on HAM10000 to prevent leakage across 5 folds. He et al. (2023) validate on an independent external hospital cohort (n=63) with pathology-confirmed labels rather than radiology consensus alone. Drole et al. (2023) resample KiTS19 volumes to 3.22×1.62×1.62 mm and apply one-hot mask reshaping to prevent decimal interpolation artifacts. Shanker et al. (2026) note their 12,446-image dataset uses an image-level 80/20 split internally alongside two independent external site cohorts.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: INTERACTIVE CLINICAL DEPLOYMENT ADVISOR -->
+    <section class="essay-section reveal" id="sec-workflow">
+      <div class="prose-col">
+        <h2 class="section-heading">A clinical deployment checklist: validate discrimination, calibration, and backend latency together</h2>
+        <p>
+          Taken together, these six studies establish a three-part rule for medical imaging AI: never treat compression or quantization as a pure systems optimization. Before choosing an inference precision or architecture, benchmark under the target batch size, audit calibration and rare-class AUPRC explicitly, and configure fallback abstention when confidence drops.
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title">Deployment Strategy Selector</h3>
+            <p class="chart-sub">Select hardware target, backbone family, and clinical risk tolerance to generate an evidence-backed configuration</p>
+          </div>
+        </div>
+
+        <div class="controls-bar" role="region" aria-label="Deployment strategy inputs">
+          <div class="control-group">
+            <label class="control-label" for="dep-hardware">Target Hardware</label>
+            <select class="fig-select" id="dep-hardware" onchange="updateDeploymentAdvisor()">
+              <option value="gpu">Hospital Workstation (CUDA GPU)</option>
+              <option value="cpu_cnn">Edge / Hospital Server (x86 CPU · CNN)</option>
+              <option value="cpu_vit">Edge / Hospital Server (x86 CPU · Transformer)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="dep-risk">Clinical Threshold Reliance</label>
+            <select class="fig-select" id="dep-risk" onchange="updateDeploymentAdvisor()">
+              <option value="high">High-Risk Triage (Escalation / Biopsy Cutoffs)</option>
+              <option value="screening">Batch Screening / Region Localization</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="dep-data">Training Data &amp; Retraining Budget</label>
+            <select class="fig-select" id="dep-data" onchange="updateDeploymentAdvisor()">
+              <option value="retrain">Full Training / QAT Fine-Tuning Available</option>
+              <option value="frozen">Pre-Trained Checkpoint Only (No QAT)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="recommendation-panel" id="deployment-output"></div>
+      </div>
+    </section>
+
+    <!-- SOURCES FOOTER -->
+    <footer class="sources-footer">
+      <div class="prose-col">
+        <h3 class="sub-heading">Primary Sources</h3>
+        <p class="chart-sub">All empirical figures, confidence metrics, latency benchmarks, and architectural comparisons in this synthesis trace directly to the six source publications below.</p>
+      </div>
+      <ul class="sources-list">
+        <li>
+          <span class="source-tag">Quantization &amp; Calibration · CHIL 2026</span>
+          <strong>Ozdemir, O. B., &amp; Li, R. (2026).</strong> Bridging the Reliability Gap: INT8 Quantization Effects on Discrimination and Calibration in Medical Imaging. <em>Proceedings of Machine Learning Research</em>, 333:952–965.
+        </li>
+        <li>
+          <span class="source-tag">Radiomic-Deep Blending &amp; DCA · Insights into Imaging 2023</span>
+          <strong>He, Q.-H., Feng, J.-J., Lv, F.-J., Jiang, Q., &amp; Xiao, M.-Z. (2023).</strong> Deep learning and radiomic feature-based blending ensemble classifier for malignancy risk prediction in cystic renal lesions. <em>Insights into Imaging</em>, 14:6.
+        </li>
+        <li>
+          <span class="source-tag">Multi-Resolution Calibration · IJEM 2026</span>
+          <strong>Shanker, M. C., Sankar Ram, N., Gokula Krishnan, V., Venkateswararao, P., Michael, T., &amp; Kaviarasan, S. (2026).</strong> Multi-Resolution Attention-Fused, Calibration-Aware Diagnosis of Kidney CT (Normal/Cyst/Stone/Tumour). <em>I. J. Engineering and Manufacturing</em>, 5:255–271.
+        </li>
+        <li>
+          <span class="source-tag">Edge ROI Detection · 2024</span>
+          <strong>Wang, F., Silvestre, G., &amp; Curran, K. M. (2024).</strong> Lightweight Framework for Automated Kidney Stone Detection Using Coronal CT Images. <em>arXiv:2311.14488v2</em>.
+        </li>
+        <li>
+          <span class="source-tag">2D Semantic Segmentation · IEEE EUROCON 2023</span>
+          <strong>Drole, L., Poles, I., D’Arnese, E., &amp; Santambrogio, M. D. (2023).</strong> Towards a Lightweight 2D U-Net for Accurate Semantic Segmentation of Kidney Tumors in Abdominal CT Images. <em>IEEE EUROCON 2023</em>, pp. 12–17.
+        </li>
+        <li>
+          <span class="source-tag">Pseudo-Color SE-Attention · IEEE ICCIT 2025</span>
+          <strong>Sultana, J., Tasnim, N., Sen, J., &amp; Rahman, M. M. (2025).</strong> CyStoneNet: Pseudo-Color Enhanced SE-Attention MobileNetV2 for Kidney Stone and Cyst Detection. <em>28th ICCIT</em>, pp. 4723–4728.
+        </li>
+      </ul>
+    </footer>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // GROUNDED SOURCE DATA (all strings use backticks)
+    // =========================================================================
+
+    const FIG1_DATA = {
+      BrainMRI: {
+        label: `BrainMRI (4 classes: Glioma, Meningioma, No Tumor, Pituitary)`,
+        regimes: [
+          { id: `fp32`, name: `FP32`, ece: 0.0067, brier: 0.0164, role: `context`, note: `Full-precision floating-point reference` },
+          { id: `fp16`, name: `FP16`, ece: 0.0060, brier: 0.0146, role: `context`, note: `GPU mixed precision; tracks FP32 within 0.002` },
+          { id: `ptq_fb`, name: `INT8-PTQ (FBGEMM)`, ece: 0.2516, brier: 0.5287, role: `story`, note: `37.6x higher ECE; severe calibration collapse` },
+          { id: `ptq_qn`, name: `INT8-PTQ (QNNPACK)`, ece: 0.2482, brier: 0.5154, role: `story`, note: `37.0x higher ECE; similar PTQ failure across backends` },
+          { id: `qat_fb`, name: `INT8-QAT (FBGEMM)`, ece: 0.0065, brier: 0.0174, role: `compare`, note: `Recovers baseline ECE (0.0065 vs. 0.0067 FP32)` },
+          { id: `qat_qn`, name: `INT8-QAT (QNNPACK)`, ece: 0.0054, brier: 0.0140, role: `compare`, note: `Lowest mean ECE & Brier on BrainMRI` }
+        ]
+      },
+      ChestXray: {
+        label: `ChestXray (3 classes: COVID-19, Normal, Viral Pneumonia)`,
+        regimes: [
+          { id: `fp32`, name: `FP32`, ece: 0.0292, brier: 0.0860, role: `context`, note: `Full-precision reference` },
+          { id: `fp16`, name: `FP16`, ece: 0.0301, brier: 0.0855, role: `context`, note: `Matches FP32 (best Brier 0.0855)` },
+          { id: `ptq_fb`, name: `INT8-PTQ (FBGEMM)`, ece: 0.2841, brier: 0.6457, role: `story`, note: `9.7x ECE jump; Brier surges to 0.6457` },
+          { id: `ptq_qn`, name: `INT8-PTQ (QNNPACK)`, ece: 0.2960, brier: 0.6713, role: `story`, note: `10.1x ECE jump; worst calibration across datasets` },
+          { id: `qat_fb`, name: `INT8-QAT (FBGEMM)`, ece: 0.0296, brier: 0.0883, role: `compare`, note: `Restores calibration within 0.0004 of FP32` },
+          { id: `qat_qn`, name: `INT8-QAT (QNNPACK)`, ece: 0.0314, brier: 0.0860, role: `compare`, note: `Matches FP32 Brier (0.0860)` }
+        ]
+      },
+      SkinCancer: {
+        label: `SkinCancer (HAM10000, 7 imbalanced classes)`,
+        regimes: [
+          { id: `fp32`, name: `FP32`, ece: 0.1067, brier: 0.2979, role: `context`, note: `Baseline calibration reflects fine-grained class imbalance` },
+          { id: `fp16`, name: `FP16`, ece: 0.1096, brier: 0.2992, role: `context`, note: `Tracks FP32 within 0.003` },
+          { id: `ptq_fb`, name: `INT8-PTQ (FBGEMM)`, ece: 0.1677, brier: 0.4580, role: `story`, note: `Calibration degrades to 0.1677 ECE / 0.4580 Brier` },
+          { id: `ptq_qn`, name: `INT8-PTQ (QNNPACK)`, ece: 0.1706, brier: 0.4587, role: `story`, note: `Highest ECE (0.1706) on dermoscopy` },
+          { id: `qat_fb`, name: `INT8-QAT (FBGEMM)`, ece: 0.1240, brier: 0.3167, role: `compare`, note: `Mitigates PTQ error; modest residual gap (+0.0173 vs FP32)` },
+          { id: `qat_qn`, name: `INT8-QAT (QNNPACK)`, ece: 0.1284, brier: 0.3148, role: `compare`, note: `Mitigates PTQ error; 0.3148 Brier vs. 0.4587 PTQ` }
+        ]
+      }
+    };
+
+    const FIG2_LATENCY = [
+      { model: `DenseNet-121`, family: `CNN`, fp32_p50: 79.6, fp32_p99: 74.8, int8_p50: 12.3, int8_p99: 14.6, speedup: 5.62, size: `3.49x`, role: `compare` },
+      { model: `ResNet-50`, family: `CNN`, fp32_p50: 16.0, fp32_p99: 19.3, int8_p50: 4.7, int8_p99: 5.0, speedup: 3.45, size: `3.92x`, role: `compare` },
+      { model: `ResNet-18`, family: `CNN`, fp32_p50: 6.7, fp32_p99: 7.4, int8_p50: 2.0, int8_p99: 2.0, speedup: 3.39, size: `3.96x`, role: `compare` },
+      { model: `ConvNeXt-T`, family: `CNN`, fp32_p50: 14.6, fp32_p99: 16.9, int8_p50: 8.5, int8_p99: 8.9, speedup: 1.74, size: `3.86x`, role: `context` },
+      { model: `ViT-B`, family: `Transformer`, fp32_p50: 37.7, fp32_p99: 39.8, int8_p50: 23.6, int8_p99: 25.1, speedup: 1.59, size: `3.88x`, role: `context` },
+      { model: `MobileNetV2`, family: `CNN`, fp32_p50: 6.4, fp32_p99: 6.3, int8_p50: 5.0, int8_p99: 5.4, speedup: 1.22, size: `3.13x`, role: `story` },
+      { model: `Swin-T`, family: `Transformer`, fp32_p50: 22.1, fp32_p99: 20.8, int8_p50: 18.7, int8_p99: 19.6, speedup: 1.12, size: `3.95x`, role: `context` },
+      { model: `EfficientNet-B0`, family: `CNN`, fp32_p50: 10.0, fp32_p99: 9.6, int8_p50: 8.1, int8_p99: 9.6, speedup: 1.03, size: `3.21x`, role: `story` }
+    ];
+
+    const FIG2_BACKEND = {
+      BrainMRI: [
+        { label: `CNN · FBGEMM`, p50: 282, thr: 112, conv: `64.5 s`, role: `compare` },
+        { label: `CNN · QNNPACK`, p50: 284, thr: 103, conv: `75.8 s`, role: `context` },
+        { label: `Transformer · FBGEMM`, p50: 689, thr: 40, conv: `0.3 s`, role: `compare` },
+        { label: `Transformer · QNNPACK`, p50: 16864, thr: 3, conv: `0.2 s`, role: `story` }
+      ],
+      ChestXray: [
+        { label: `CNN · FBGEMM`, p50: 272, thr: 97, conv: `76.9 s`, role: `compare` },
+        { label: `CNN · QNNPACK`, p50: 292, thr: 114, conv: `76.1 s`, role: `context` },
+        { label: `Transformer · FBGEMM`, p50: 1154, thr: 31, conv: `0.4 s`, role: `compare` },
+        { label: `Transformer · QNNPACK`, p50: 16122, thr: 3, conv: `0.3 s`, role: `story` }
+      ],
+      SkinCancer: [
+        { label: `CNN · FBGEMM`, p50: 409, thr: 76, conv: `66.6 s`, role: `compare` },
+        { label: `CNN · QNNPACK`, p50: 403, thr: 72, conv: `77.4 s`, role: `context` },
+        { label: `Transformer · FBGEMM`, p50: 1038, thr: 33, conv: `0.5 s`, role: `compare` },
+        { label: `Transformer · QNNPACK`, p50: 16015, thr: 3, conv: `0.3 s`, role: `story` }
+      ]
+    };
+
+    const PER_CLASS_DATA = {
+      BrainMRI: [
+        { cls: `Glioma`, fp32_pr: `0.997`, ptq_pr: `0.978`, qat_pr: `0.995`, fp32_auc: `0.999`, ptq_auc: `0.992`, qat_auc: `0.998`, note: `PTQ drops AUPRC by 0.019; QAT recovers to 0.995` },
+        { cls: `Meningioma`, fp32_pr: `0.995`, ptq_pr: `0.962`, qat_pr: `0.993`, fp32_auc: `0.998`, ptq_auc: `0.995`, qat_auc: `0.999`, note: `Largest BrainMRI AUPRC drop (-0.033) under PTQ` },
+        { cls: `No Tumor`, fp32_pr: `1.000`, ptq_pr: `0.985`, qat_pr: `0.998`, fp32_auc: `0.999`, ptq_auc: `0.998`, qat_auc: `0.997`, note: `Near-ceiling recovery under QAT` },
+        { cls: `Pituitary`, fp32_pr: `0.999`, ptq_pr: `0.985`, qat_pr: `0.998`, fp32_auc: `0.998`, ptq_auc: `0.994`, qat_auc: `0.996`, note: `QAT restores AUPRC within 0.001 of FP32` }
+      ],
+      ChestXray: [
+        { cls: `COVID-19`, fp32_pr: `0.992`, ptq_pr: `0.925`, qat_pr: `0.988`, fp32_auc: `0.985`, ptq_auc: `0.978`, qat_auc: `0.997`, note: `-0.067 AUPRC under PTQ; QAT achieves 0.997 AUC` },
+        { cls: `Normal`, fp32_pr: `0.978`, ptq_pr: `0.892`, qat_pr: `0.972`, fp32_auc: `0.998`, ptq_auc: `0.962`, qat_auc: `0.981`, note: `-0.086 AUPRC drop under PTQ despite high baseline` },
+        { cls: `Viral Pneumonia`, fp32_pr: `0.995`, ptq_pr: `0.918`, qat_pr: `0.993`, fp32_auc: `0.996`, ptq_auc: `0.975`, qat_auc: `0.995`, note: `-0.077 AUPRC under PTQ; QAT restores 0.993` }
+      ],
+      SkinCancer: [
+        { cls: `AKIEC (Rare)`, fp32_pr: `0.42`, ptq_pr: `0.32`, qat_pr: `0.40`, fp32_auc: `0.92`, ptq_auc: `0.85`, qat_auc: `0.91`, note: `23.8% relative AUPRC loss under PTQ` },
+        { cls: `VASC (Rare)`, fp32_pr: `0.72`, ptq_pr: `0.58`, qat_pr: `0.68`, fp32_auc: `0.97`, ptq_auc: `0.93`, qat_auc: `0.97`, note: `-0.14 AUPRC loss under PTQ; QAT recovers AUC to 0.97` },
+        { cls: `NV (Common)`, fp32_pr: `0.95`, ptq_pr: `0.91`, qat_pr: `0.95`, fp32_auc: `0.98`, ptq_auc: `0.95`, qat_auc: `0.96`, note: `Majority class resists PTQ better than rare malignancies` }
+      ]
+    };
+
+    const CALIB_PRESETS = {
+      chest_ptq: {
+        title: `ResNet-50 ChestXray (5-fold CV pooled)`,
+        baseEce: 0.133,
+        fp32Ece: 0.022,
+        qatEce: 0.024,
+        optT: 1.85,
+        overconfidenceBias: 0.14,
+        note: `ResNet-50 INT8-PTQ (ECE 0.133) vs. FP32 (0.022) & QAT (0.024)`
+      },
+      brain_ptq: {
+        title: `ResNet-50 BrainMRI (fixed test split)`,
+        baseEce: 0.027,
+        fp32Ece: 0.003,
+        qatEce: 0.003,
+        optT: 1.35,
+        overconfidenceBias: 0.04,
+        note: `ResNet-50 INT8-PTQ (ECE 0.027) vs. FP32 (0.003) & QAT (0.003)`
+      },
+      skin_ptq: {
+        title: `ResNet-50 SkinCancer (5-fold CV pooled)`,
+        baseEce: 0.144,
+        fp32Ece: 0.120,
+        qatEce: 0.130,
+        optT: 1.55,
+        overconfidenceBias: 0.15,
+        note: `ResNet-50 INT8-PTQ (ECE 0.144) vs. FP32 (0.120) & QAT (0.130)`
+      },
+      kidney_ext: {
+        title: `Kidney CT Tri-Branch External Site-B`,
+        baseEce: 0.034,
+        fp32Ece: 0.015,
+        qatEce: 0.007,
+        optT: 1.40,
+        overconfidenceBias: 0.06,
+        note: `Pre-Temp (0.034) -> Post-Temp (0.015) on External Site-B`
+      }
+    };
+
+    const STUDIES_DATA = [
+      {
+        id: `ozdemir2026`,
+        category: `classification`,
+        study: `Ozdemir & Li (2026)`,
+        task: `Multi-modality Classification & Quantization Audit`,
+        dataset: `BrainMRI, ChestXray, HAM10000 (8 backbones)`,
+        metric: `ECE 0.0054–0.1284 (QAT)`,
+        footprint: `3.13x–3.96x size ↓ · 1.03x–5.62x CPU ↑`,
+        tag: `Calibration + Quantization`,
+        tagClass: `story`,
+        pipeline: `Evaluated 6 CNNs and 2 Vision Transformers across FP32, FP16, INT8-PTQ, and INT8-QAT under FBGEMM and QNNPACK CPU backends. Proved that INT8-PTQ triggers severe calibration drift and rare-class AUPRC drops, while INT8-QAT largely restores FP32 probability reliability.`
+      },
+      {
+        id: `shanker2026`,
+        category: `classification`,
+        study: `Shanker et al. (2026)`,
+        task: `4-Class Kidney CT Triage (Normal/Cyst/Stone/Tumour)`,
+        dataset: `12,446 CT images + 2 External Sites`,
+        metric: `99.3% Acc · 0.999 AUROC · 0.007 ECE`,
+        footprint: `150M params (18.1G MACs) · Inception-only 24M`,
+        tag: `Multi-Res Fusion + Temp Scaling`,
+        tagClass: `compare`,
+        pipeline: `Tri-branch VGG (224x224), Inception (299x299), and ViT (168x168) combined via additive attention fusion. Trained with Weighted CE + Focal + Brier + Orthogonality losses, followed by per-site temperature scaling (cutting Site-B ECE 0.034 to 0.015) and an abstention gate at 0.70 (2.5% abstained, 98.0% stone recall).`
+      },
+      {
+        id: `he2023`,
+        category: `classification`,
+        study: `He et al. (2023)`,
+        task: `Cystic Renal Lesion Malignancy Stratification`,
+        dataset: `222 pathology-confirmed CTs (159 train, 63 ext test)`,
+        metric: `0.934 AUC · 90.5% Acc (vs. 0.783 Bosniak-2019)`,
+        footprint: `16 Pyradiomics + 3 3D-ResNet50 features`,
+        tag: `ComBat + Blending Ensemble`,
+        tagClass: `compare`,
+        pipeline: `Extracted 1,231 handcrafted Pyradiomics features and 2,048 3D-ResNet50 features from arterial-phase CT cropboxes, harmonized scanner batch effects with ComBat, selected 19 features via 10-fold LASSO, and trained a LightGBM/XGBoost/Decision-Tree blending ensemble. Outperformed Bosniak-2019 (p < 0.001) with superior DCA net benefit across all thresholds.`
+      },
+      {
+        id: `wang2024`,
+        category: `edge`,
+        study: `Wang et al. (2024)`,
+        task: `Coronal CT Kidney Stone Detection`,
+        dataset: `1,799 coronal CTs (trained on 100 images = 8%)`,
+        metric: `96%–99% F1 · 1%–4% FN rate`,
+        footprint: `5.23M params · 15 MB · 0.62 s CPU/image`,
+        tag: `Edge CPU · Few-Shot ROI`,
+        tagClass: `positive`,
+        pipeline: `YOLOv8n (286.5 ms) localizes kidney bounding boxes and strips out bone-density background; a geometric processor mirrors single-kidney detections so every scan yields two ROIs for a compact MobileNetV2 binary classifier running in 0.62 s on an Intel Haswell CPU.`
+      },
+      {
+        id: `sultana2025`,
+        category: `edge`,
+        study: `Sultana et al. (2025)`,
+        task: `Kidney Cyst & Stone Detection (CyStoneNet)`,
+        dataset: `745 hospital CT scans (Normal, Cyst, Stone)`,
+        metric: `99% Accuracy`,
+        footprint: `150x150 input · 2.80 min train · 0.03 min test`,
+        tag: `Pseudo-Color + SE-Attention`,
+        tagClass: `positive`,
+        pipeline: `Preprocesses grayscale CT images via Median Blur, CLAHE contrast equalization, Sobel edge extraction, and JET colormap pseudo-color encoding into 3 channels, then applies Squeeze-and-Excitation (SE) channel attention inside MobileNetV2.`
+      },
+      {
+        id: `drole2023`,
+        category: `segmentation`,
+        study: `Drole et al. (2023)`,
+        task: `2D Kidney & Renal Tumor Segmentation`,
+        dataset: `KiTS19 (130 CT volumes; 15,181 2D slices)`,
+        metric: `89.17% Kidney DSC (ResU-Net) · 53.66% Tumor DSC (Vanilla U-Net)`,
+        footprint: `2D CNNs · No 3D volumetric overhead`,
+        tag: `HU Windowing [-30, 300]`,
+        tagClass: `compare`,
+        pipeline: `Resamples CT volumes to 3.22x1.62x1.62 mm spacing, applies Z-score normalization and [-30, 300] HU clipping to suppress perinephric fat, and benchmarks 2D U-Net variants on NVIDIA V100. ResU-Net excels at organ boundaries (89.17% DSC), whereas Vanilla U-Net achieves +11.7% higher tumor DSC than U-Net++.`
+      }
+    ];
+
+    const ABLATION_DATA = [
+      { label: `VGG-only (224px)`, f1: 98.5, ece: 0.028, macs: `7.2G`, params: `40M`, role: `context` },
+      { label: `Inception-only (299px)`, f1: 98.7, ece: 0.026, macs: `5.6G`, params: `24M`, role: `compare` },
+      { label: `ViT-only (168px)`, f1: 98.4, ece: 0.031, macs: `8.1G`, params: `86M`, role: `context` },
+      { label: `Fusion (CE only)`, f1: 99.1, ece: 0.020, macs: `18.0G`, params: `150M`, role: `context` },
+      { label: `Fusion + Focal`, f1: 99.2, ece: 0.018, macs: `18.0G`, params: `150M`, role: `context` },
+      { label: `Fusion + Focal + Brier`, f1: 99.2, ece: 0.010, macs: `18.0G`, params: `150M`, role: `compare` },
+      { label: `Full (+ Orth + Temp)`, f1: 99.3, ece: 0.007, macs: `18.1G`, params: `150M`, role: `story` }
+    ];
+
+    // =========================================================================
+    // STATE
+    // =========================================================================
+    let state = {
+      fig1Dataset: `BrainMRI`,
+      fig1Metric: `ece`,
+      fig1Selected: `ptq_fb`,
+      fig2View: `latency`,
+      fig2BackendDs: `BrainMRI`,
+      fig2SelectedModel: `DenseNet-121`,
+      perClassDs: `BrainMRI`,
+      calibPreset: `chest_ptq`,
+      tempVal: 1.00,
+      tauVal: 0.70,
+      studyFilter: `all`,
+      selectedStudyId: `ozdemir2026`
+    };
+
+    // =========================================================================
+    // FIGURE 1: PRECISION REGIMES & ECE/BRIER
+    // =========================================================================
+    function setFig1Dataset(ds) {
+      state.fig1Dataset = ds;
+      const btns = document.querySelectorAll(`#fig1-dataset-btns button`);
+      btns.forEach(function(b) {
+        b.setAttribute(`aria-pressed`, b.textContent.trim() === ds ? `true` : `false`);
+      });
+      renderFig1();
+    }
+
+    function setFig1Metric(m) {
+      state.fig1Metric = m;
+      const btns = document.querySelectorAll(`#fig1-metric-btns button`);
+      btns.forEach(function(b) {
+        const isEce = b.textContent.indexOf(`ECE`) !== -1;
+        b.setAttribute(`aria-pressed`, (m === `ece` && isEce) || (m === `brier` && !isEce) ? `true` : `false`);
+      });
+      renderFig1();
+    }
+
+    function selectFig1Bar(id) {
+      state.fig1Selected = id;
+      const bgs = document.querySelectorAll(`.fig1-row-bg`);
+      bgs.forEach(function(el) {
+        el.setAttribute(`opacity`, el.getAttribute(`data-id`) === id ? `1` : `0`);
+      });
+      updateFig1Inspect();
+    }
+
+    function updateFig1Inspect() {
+      const ds = FIG1_DATA[state.fig1Dataset];
+      const box = document.getElementById(`fig1-inspect`);
+      if (!ds || !box) return;
+      const fp32 = ds.regimes[0];
+      const item = ds.regimes.find(function(r) { return r.id === state.fig1Selected; }) || ds.regimes[2];
+      const val = state.fig1Metric === `ece` ? item.ece : item.brier;
+      const ref = state.fig1Metric === `ece` ? fp32.ece : fp32.brier;
+      const ratio = (val / ref).toFixed(2);
+      const metricName = state.fig1Metric === `ece` ? `ECE` : `Brier Score`;
+      box.innerHTML = `<span><strong>${item.name}</strong> · ${metricName}: <strong>${val.toFixed(4)}</strong> (${ratio}x vs. FP32 baseline ${ref.toFixed(4)})</span><span>${item.note}</span>`;
+    }
+
+    function renderFig1() {
+      const stage = document.getElementById(`fig1-chart-stage`);
+      const titleEl = document.getElementById(`fig1-title`);
+      const subEl = document.getElementById(`fig1-sub`);
+      if (!stage) return;
+
+      const ds = FIG1_DATA[state.fig1Dataset];
+      const isEce = state.fig1Metric === `ece`;
+      if (titleEl) {
+        titleEl.textContent = isEce
+          ? `Mean Expected Calibration Error Across Precision Regimes (8 Backbones)`
+          : `Mean Brier Score Across Precision Regimes (8 Backbones)`;
+      }
+      if (subEl) {
+        subEl.textContent = (isEce ? `ECE (15 bins, lower is better)` : `Multi-class Brier Score (lower is better)`) + ` · ${ds.label}`;
+      }
+
+      const items = ds.regimes;
+      const maxVal = Math.max.apply(null, items.map(function(d) { return isEce ? d.ece : d.brier; })) * 1.18;
+      const w = 780, h = 290;
+      const padL = 175, padR = 95, padT = 20, padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const rowH = plotH / items.length;
+      const barH = Math.min(26, rowH * 0.58);
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Horizontal bar chart comparing calibration across FP32, FP16, INT8-PTQ, and INT8-QAT">`;
+
+      // Vertical gridlines
+      const ticks = 4;
+      for (let i = 0; i <= ticks; i++) {
+        const val = (maxVal / ticks) * i;
+        const x = padL + (val / maxVal) * plotW;
+        if (i === 0) {
+          svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" class="baseline" />`;
+        } else {
+          svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" class="gridline" />`;
+        }
+        svg += `<text x="${x}" y="${padT + plotH + 18}" text-anchor="middle" class="axis-text">${val.toFixed(2)}</text>`;
+      }
+
+      items.forEach(function(item, idx) {
+        const val = isEce ? item.ece : item.brier;
+        const yCenter = padT + idx * rowH + rowH / 2;
+        const yTop = yCenter - barH / 2;
+        const bw = Math.max(2, (val / maxVal) * plotW);
+
+        let fillVar = `var(--data-context)`;
+        let labelFill = `var(--on-surface-variant)`;
+        if (item.role === `story`) {
+          fillVar = `var(--data-1)`;
+          labelFill = `var(--tertiary)`;
+        } else if (item.role === `compare`) {
+          fillVar = `var(--data-2)`;
+          labelFill = `var(--secondary)`;
+        }
+
+        const isSel = item.id === state.fig1Selected;
+        svg += `<g tabindex="0" role="button" aria-label="${item.name}: ${val.toFixed(4)}" onclick="selectFig1Bar('${item.id}')" onmouseenter="selectFig1Bar('${item.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFig1Bar('${item.id}');}" style="cursor:pointer;">`;
+        svg += `<rect class="fig1-row-bg" data-id="${item.id}" x="0" y="${yCenter - rowH / 2 + 2}" width="${w}" height="${rowH - 4}" fill="var(--surface-container-low)" opacity="${isSel ? '1' : '0'}" />`;
+        svg += `<text x="${padL - 12}" y="${yCenter + 4}" text-anchor="end" class="direct-label" fill="${labelFill}">${item.name}</text>`;
+        svg += `<rect x="${padL}" y="${yTop}" width="${bw}" height="${barH}" fill="${fillVar}" />`;
+        svg += `<text x="${padL + bw + 8}" y="${yCenter + 4}" class="direct-label" fill="${labelFill}">${val.toFixed(4)}</text>`;
+        svg += `</g>`;
+      });
+
+      svg += `</svg>`;
+      stage.innerHTML = svg;
+      updateFig1Inspect();
+    }
+
+    // =========================================================================
+    // FIGURE 2: BACKBONE SPEEDUP & BACKEND COMPARISON
+    // =========================================================================
+    function setFig2View(v) {
+      state.fig2View = v;
+      const btns = document.querySelectorAll(`#fig2-view-btns button`);
+      btns.forEach(function(b) {
+        const isLat = b.textContent.indexOf(`Batch-1`) !== -1;
+        b.setAttribute(`aria-pressed`, (v === `latency` && isLat) || (v === `backend` && !isLat) ? `true` : `false`);
+      });
+      const dsGrp = document.getElementById(`fig2-ds-group`);
+      if (dsGrp) dsGrp.style.display = v === `backend` ? `flex` : `none`;
+      renderFig2();
+    }
+
+    function setFig2BackendDs(ds) {
+      state.fig2BackendDs = ds;
+      const btns = document.querySelectorAll(`#fig2-ds-btns button`);
+      btns.forEach(function(b) {
+        b.setAttribute(`aria-pressed`, b.textContent.trim() === ds ? `true` : `false`);
+      });
+      renderFig2();
+    }
+
+    function selectFig2Row(model) {
+      state.fig2SelectedModel = model;
+      const bgs = document.querySelectorAll(`.fig2-row-bg`);
+      bgs.forEach(function(el) {
+        el.setAttribute(`opacity`, el.getAttribute(`data-model`) === model ? `1` : `0`);
+      });
+      updateFig2Inspect();
+    }
+
+    function updateFig2Inspect() {
+      const box = document.getElementById(`fig2-inspect`);
+      if (!box) return;
+      if (state.fig2View === `latency`) {
+        const m = FIG2_LATENCY.find(function(x) { return x.model === state.fig2SelectedModel; }) || FIG2_LATENCY[0];
+        const ratio = (m.int8_p99 / m.int8_p50).toFixed(2);
+        box.innerHTML = `<span><strong>${m.model} (${m.family})</strong> · FP32 p50: <strong>${m.fp32_p50} ms</strong> -> INT8 p50: <strong>${m.int8_p50} ms</strong> (p99: ${m.int8_p99} ms, tail ratio ${ratio}x)</span><span>Throughput speedup: <strong>${m.speedup.toFixed(2)}x</strong> · Disk compression: <strong>${m.size}</strong></span>`;
+      } else {
+        box.innerHTML = `<span><strong>${state.fig2BackendDs} (Batch-32 CPU)</strong> · Transformer QNNPACK p50 exceeds 16,000 ms (3 samples/s) vs. 689–1,154 ms on FBGEMM (31–40 samples/s).</span><span>CNN latency stays comparable (272–409 ms) across both backends.</span>`;
+      }
+    }
+
+    function renderFig2() {
+      const stage = document.getElementById(`fig2-chart-stage`);
+      const titleEl = document.getElementById(`fig2-title`);
+      const subEl = document.getElementById(`fig2-sub`);
+      if (!stage) return;
+
+      if (state.fig2View === `latency`) {
+        if (titleEl) titleEl.textContent = `Single-Image CPU Latency: FP32 vs. INT8-PTQ Across Eight Backbones`;
+        if (subEl) subEl.textContent = `Median batch-size-1 latency (ms, lower is faster) and INT8 speedup factor on FBGEMM`;
+
+        const w = 780, h = 340;
+        const padL = 135, padR = 135, padT = 28, padB = 34;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const rowH = plotH / FIG2_LATENCY.length;
+        const maxMs = 85;
+
+        let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Dumbbell latency comparison between FP32 and INT8-PTQ across eight models">`;
+        svg += `<text x="${padL}" y="15" class="axis-text">0 ms</text>`;
+        svg += `<text x="${padL + plotW}" y="15" text-anchor="end" class="axis-text">85 ms (slower)</text>`;
+
+        [0, 20, 40, 60, 80].forEach(function(tick) {
+          const x = padL + (tick / maxMs) * plotW;
+          svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" class="${tick === 0 ? 'baseline' : 'gridline'}" />`;
+          svg += `<text x="${x}" y="${padT + plotH + 18}" text-anchor="middle" class="axis-text">${tick}</text>`;
+        });
+
+        FIG2_LATENCY.forEach(function(m, idx) {
+          const y = padT + idx * rowH + rowH / 2;
+          const xFp32 = padL + (m.fp32_p50 / maxMs) * plotW;
+          const xInt8 = padL + (m.int8_p50 / maxMs) * plotW;
+          const isSel = m.model === state.fig2SelectedModel;
+          const accentColor = m.role === `story` ? `var(--data-1)` : (m.role === `compare` ? `var(--data-2)` : `var(--on-surface-variant)`);
+          const textColor = m.role === `story` ? `var(--tertiary)` : (m.role === `compare` ? `var(--secondary)` : `var(--on-surface)`);
+
+          svg += `<g tabindex="0" role="button" aria-label="${m.model}: ${m.fp32_p50} ms FP32 to ${m.int8_p50} ms INT8" onclick="selectFig2Row('${m.model}')" onmouseenter="selectFig2Row('${m.model}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectFig2Row('${m.model}');}" style="cursor:pointer;">`;
+          svg += `<rect class="fig2-row-bg" data-model="${m.model}" x="0" y="${y - rowH / 2 + 2}" width="${w}" height="${rowH - 4}" fill="var(--surface-container-low)" opacity="${isSel ? '1' : '0'}" />`;
+          svg += `<text x="${padL - 12}" y="${y + 4}" text-anchor="end" class="direct-label" fill="${textColor}">${m.model}</text>`;
+          svg += `<line x1="${xInt8}" y1="${y}" x2="${xFp32}" y2="${y}" stroke="${accentColor}" stroke-width="2.5" />`;
+          svg += `<circle cx="${xFp32}" cy="${y}" r="5" fill="var(--background)" stroke="var(--outline)" stroke-width="2" />`;
+          svg += `<circle cx="${xInt8}" cy="${y}" r="5.5" fill="${accentColor}" />`;
+          svg += `<text x="${padL + plotW + 14}" y="${y + 4}" class="direct-label" fill="${textColor}">${m.speedup.toFixed(2)}x (${m.int8_p50} ms)</text>`;
+          svg += `</g>`;
+        });
+
+        svg += `<circle cx="${padL + 10}" cy="${padT - 12}" r="4" fill="var(--data-2)" /><text x="${padL + 18}" y="${padT - 8}" class="axis-text">INT8-PTQ p50</text>`;
+        svg += `<circle cx="${padL + 115}" cy="${padT - 12}" r="4" fill="var(--background)" stroke="var(--outline)" stroke-width="1.5" /><text x="${padL + 123}" y="${padT - 8}" class="axis-text">FP32 p50</text>`;
+        svg += `</svg>`;
+        stage.innerHTML = svg;
+      } else {
+        const items = FIG2_BACKEND[state.fig2BackendDs];
+        if (titleEl) titleEl.textContent = `CPU Backend Divergence at Batch Size 32: FBGEMM vs. QNNPACK`;
+        if (subEl) subEl.textContent = `Median batch latency p50 (ms, log scale) and throughput (samples/s) · ${state.fig2BackendDs}`;
+
+        const w = 780, h = 280;
+        const padL = 175, padR = 140, padT = 24, padB = 34;
+        const plotW = w - padL - padR;
+        const plotH = h - padT - padB;
+        const rowH = plotH / items.length;
+        const minLog = Math.log10(100);
+        const maxLog = Math.log10(25000);
+
+        let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Log-scale latency comparison of FBGEMM vs QNNPACK backends">`;
+        [100, 500, 2000, 10000, 20000].forEach(function(tick, idx) {
+          const x = padL + ((Math.log10(tick) - minLog) / (maxLog - minLog)) * plotW;
+          svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" class="${idx === 0 ? 'baseline' : 'gridline'}" />`;
+          svg += `<text x="${x}" y="${padT + plotH + 18}" text-anchor="middle" class="axis-text">${tick} ms</text>`;
+        });
+
+        items.forEach(function(item, idx) {
+          const yCenter = padT + idx * rowH + rowH / 2;
+          const bw = Math.max(6, ((Math.log10(item.p50) - minLog) / (maxLog - minLog)) * plotW);
+          const barH = 26;
+          const fillVar = item.role === `story` ? `var(--data-1)` : (item.role === `compare` ? `var(--data-2)` : `var(--data-context)`);
+          const txtColor = item.role === `story` ? `var(--tertiary)` : (item.role === `compare` ? `var(--secondary)` : `var(--on-surface-variant)`);
+
+          svg += `<text x="${padL - 12}" y="${yCenter + 4}" text-anchor="end" class="direct-label" fill="${txtColor}">${item.label}</text>`;
+          svg += `<rect x="${padL}" y="${yCenter - barH / 2}" width="${bw}" height="${barH}" fill="${fillVar}" />`;
+          svg += `<text x="${padL + bw + 8}" y="${yCenter + 4}" class="direct-label" fill="${txtColor}">${item.p50.toLocaleString()} ms (${item.thr}/s)</text>`;
+        });
+
+        svg += `</svg>`;
+        stage.innerHTML = svg;
+      }
+      updateFig2Inspect();
+    }
+
+    // =========================================================================
+    // PER-CLASS TABLE (TABLE 3)
+    // =========================================================================
+    function setPerClassDs(ds) {
+      state.perClassDs = ds;
+      const btns = document.querySelectorAll(`#perclass-ds-btns button`);
+      btns.forEach(function(b) {
+        b.setAttribute(`aria-pressed`, b.textContent.trim() === ds ? `true` : `false`);
+      });
+      renderPerClassTable();
+    }
+
+    function renderPerClassTable() {
+      const wrap = document.getElementById(`perclass-table-wrap`);
+      if (!wrap) return;
+      const rows = PER_CLASS_DATA[state.perClassDs];
+      let html = `<table class="fig-table">
+        <thead>
+          <tr>
+            <th>Class</th>
+            <th class="num">FP32 PR</th>
+            <th class="num">PTQ PR</th>
+            <th class="num">QAT PR</th>
+            <th class="num">PTQ AUC</th>
+          </tr>
+        </thead>
+        <tbody>`;
+      rows.forEach(function(r) {
+        html += `<tr>
+          <td><strong>${r.cls}</strong><span class="table-note">${r.note}</span></td>
+          <td class="num">${r.fp32_pr}</td>
+          <td class="num num-story">${r.ptq_pr}</td>
+          <td class="num num-compare">${r.qat_pr}</td>
+          <td class="num">${r.ptq_auc}</td>
+        </tr>`;
+      });
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+    }
+
+    // =========================================================================
+    // FIGURE 3: RELIABILITY CURVE & DCA SIMULATOR
+    // =========================================================================
+    function setCalibPreset(val) {
+      state.calibPreset = val;
+      state.tempVal = 1.00;
+      const tSlider = document.getElementById(`temp-slider`);
+      const tReadout = document.getElementById(`temp-readout`);
+      if (tSlider) tSlider.value = `1.00`;
+      if (tReadout) tReadout.textContent = `1.00`;
+      renderFig3();
+    }
+
+    function onTempSlider(val) {
+      state.tempVal = parseFloat(val);
+      const tReadout = document.getElementById(`temp-readout`);
+      if (tReadout) tReadout.textContent = state.tempVal.toFixed(2);
+      renderFig3();
+    }
+
+    function onTauSlider(val) {
+      state.tauVal = parseFloat(val);
+      const tauReadout = document.getElementById(`tau-readout`);
+      if (tauReadout) tauReadout.textContent = state.tauVal.toFixed(2);
+      renderFig3();
+    }
+
+    function resetCalibSim() {
+      const preset = CALIB_PRESETS[state.calibPreset];
+      if (!preset) return;
+      state.tempVal = preset.optT;
+      state.tauVal = 0.70;
+      const tSlider = document.getElementById(`temp-slider`);
+      const tReadout = document.getElementById(`temp-readout`);
+      const tauSlider = document.getElementById(`tau-slider`);
+      const tauReadout = document.getElementById(`tau-readout`);
+      if (tSlider) tSlider.value = preset.optT.toFixed(2);
+      if (tReadout) tReadout.textContent = preset.optT.toFixed(2);
+      if (tauSlider) tauSlider.value = `0.70`;
+      if (tauReadout) tauReadout.textContent = `0.70`;
+      renderFig3();
+    }
+
+    function sigmoid(x) {
+      return 1 / (1 + Math.exp(-x));
+    }
+
+    function logit(p) {
+      const clamped = Math.min(0.995, Math.max(0.005, p));
+      return Math.log(clamped / (1 - clamped));
+    }
+
+    function renderFig3() {
+      const preset = CALIB_PRESETS[state.calibPreset];
+      if (!preset) return;
+
+      const relStage = document.getElementById(`fig3-reliability-stage`);
+      const dcaStage = document.getElementById(`fig3-dca-stage`);
+      if (!relStage || !dcaStage) return;
+
+      // Compute reliability curve bins (0.1 to 0.95)
+      const bins = [0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 0.96];
+      const T = state.tempVal;
+
+      // Unscaled curve exhibits overconfidence/distortion scaled by preset bias; T scales logits toward diagonal
+      const rawPoints = bins.map(function(c) {
+        const distortion = preset.overconfidenceBias * Math.sin(Math.PI * c) + (c > 0.65 ? preset.overconfidenceBias * 0.65 : 0);
+        const trueAcc = Math.min(0.99, Math.max(0.02, c - distortion));
+        const scaledConf = sigmoid(logit(c) / T);
+        return { rawConf: c, scaledConf: scaledConf, trueAcc: trueAcc };
+      });
+
+      // Compute modeled ECE after T
+      let adjEce = 0;
+      rawPoints.forEach(function(pt) {
+        adjEce += Math.abs(pt.scaledConf - pt.trueAcc);
+      });
+      adjEce = adjEce / rawPoints.length;
+      // Anchor to preset.baseEce at T=1.00
+      const baseAtOne = (function() {
+        let sum = 0;
+        bins.forEach(function(c) {
+          const distortion = preset.overconfidenceBias * Math.sin(Math.PI * c) + (c > 0.65 ? preset.overconfidenceBias * 0.65 : 0);
+          const trueAcc = Math.min(0.99, Math.max(0.02, c - distortion));
+          sum += Math.abs(c - trueAcc);
+        });
+        return sum / bins.length;
+      })();
+      const scaledDisplayEce = Math.max(0.003, preset.baseEce * (adjEce / Math.max(0.001, baseAtOne)));
+
+      // Coverage vs tau (Shanker et al. anchor: 97.5% at tau=0.70 for well-calibrated, lower under PTQ drift)
+      const driftPenalty = Math.max(0, scaledDisplayEce - 0.02) * 0.85;
+      const tauDiff = state.tauVal - 0.70;
+      const coverage = Math.min(99.6, Math.max(38.0, 97.5 - driftPenalty * 100 - tauDiff * 72));
+      const abstained = 100 - coverage;
+
+      // Update stats
+      const elBase = document.getElementById(`sim-ece-base`);
+      const elNote = document.getElementById(`sim-ece-note`);
+      const elAdj = document.getElementById(`sim-ece-adj`);
+      const elTNote = document.getElementById(`sim-t-note`);
+      const elCov = document.getElementById(`sim-coverage`);
+      const elAbs = document.getElementById(`sim-abstain`);
+
+      if (elBase) elBase.textContent = preset.baseEce.toFixed(3);
+      if (elNote) elNote.textContent = preset.note;
+      if (elAdj) elAdj.textContent = scaledDisplayEce.toFixed(3);
+      if (elTNote) {
+        elTNote.textContent = T === 1.00
+          ? `Unscaled logits (T = 1.00) · AUROC preserved`
+          : `Rescaled at T = ${T.toFixed(2)} · AUROC rank preserved`;
+      }
+      if (elCov) elCov.textContent = `${coverage.toFixed(1)}%`;
+      if (elAbs) elAbs.textContent = `${abstained.toFixed(1)}% abstained for specialist review`;
+
+      // Render Reliability SVG
+      const w = 440, h = 300;
+      const padL = 52, padR = 26, padT = 26, padB = 44;
+      const pW = w - padL - padR;
+      const pH = h - padT - padB;
+
+      let svgRel = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Reliability diagram comparing observed accuracy against predicted confidence">`;
+      svgRel += `<text x="${padL}" y="14" class="direct-label" fill="var(--on-surface)">Reliability Diagram (${preset.title})</text>`;
+
+      [0, 0.25, 0.5, 0.75, 1.0].forEach(function(t) {
+        const x = padL + t * pW;
+        const y = padT + pH - t * pH;
+        svgRel += `<line x1="${padL}" y1="${y}" x2="${padL + pW}" y2="${y}" class="${t === 0 ? 'baseline' : 'gridline'}" />`;
+        svgRel += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="axis-text">${t.toFixed(2)}</text>`;
+        svgRel += `<text x="${x}" y="${padT + pH + 18}" text-anchor="middle" class="axis-text">${t.toFixed(2)}</text>`;
+      });
+      svgRel += `<text x="${padL + pW / 2}" y="${h - 4}" text-anchor="middle" class="axis-text">Predicted Confidence (after Temperature T)</text>`;
+
+      // Perfect diagonal
+      svgRel += `<line x1="${padL}" y1="${padT + pH}" x2="${padL + pW}" y2="${padT}" stroke="var(--outline)" stroke-width="1.5" stroke-dasharray="4 4" />`;
+      svgRel += `<text x="${padL + pW - 4}" y="${padT + 14}" text-anchor="end" class="axis-text">Perfect (y = x)</text>`;
+
+      // Unscaled gray context path
+      const rawPath = rawPoints.map(function(pt, i) {
+        const x = padL + pt.rawConf * pW;
+        const y = padT + pH - pt.trueAcc * pH;
+        return (i === 0 ? `M` : `L`) + `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(` `);
+      svgRel += `<path d="${rawPath}" class="series-context" />`;
+
+      // Temperature-scaled active path
+      const scaledSorted = rawPoints.slice().sort(function(a, b) { return a.scaledConf - b.scaledConf; });
+      const scaledPath = scaledSorted.map(function(pt, i) {
+        const x = padL + pt.scaledConf * pW;
+        const y = padT + pH - pt.trueAcc * pH;
+        return (i === 0 ? `M` : `L`) + `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(` `);
+      const activeClass = scaledDisplayEce <= preset.baseEce * 0.75 ? `series-compare` : `series-story`;
+      const activeColor = scaledDisplayEce <= preset.baseEce * 0.75 ? `var(--secondary)` : `var(--tertiary)`;
+      svgRel += `<path d="${scaledPath}" class="${activeClass}" />`;
+
+      const lastPt = scaledSorted[scaledSorted.length - 1];
+      const lx = padL + lastPt.scaledConf * pW;
+      const ly = padT + pH - lastPt.trueAcc * pH;
+      svgRel += `<circle cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="4.5" fill="${activeClass === 'series-compare' ? 'var(--data-2)' : 'var(--data-1)'}" />`;
+      svgRel += `<text x="${Math.min(lx - 6, padL + pW - 8)}" y="${Math.max(padT + 28, ly + 18)}" text-anchor="end" class="direct-label" fill="${activeColor}">T=${T.toFixed(2)}</text>`;
+
+      // Abstention gate vertical line
+      const tauX = padL + state.tauVal * pW;
+      svgRel += `<line x1="${tauX}" y1="${padT}" x2="${tauX}" y2="${padT + pH}" stroke="var(--data-3)" stroke-width="1.5" stroke-dasharray="3 3" />`;
+      svgRel += `<text x="${tauX - 4}" y="${padT + pH - 8}" text-anchor="end" class="direct-label" fill="var(--positive)">τ=${state.tauVal.toFixed(2)}</text>`;
+
+      svgRel += `</svg>`;
+      relStage.innerHTML = svgRel;
+
+      // Render DCA SVG (grounded in He et al. 2023 Fig. 6)
+      const dcaThresholds = [0.05, 0.15, 0.25, 0.35, 0.45, 0.55, 0.65, 0.75, 0.85, 0.95];
+      const prevalence = 10 / 63; // He et al. external test cohort: 10 malignant / 63 total (0.1587)
+      let svgDca = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Decision Curve Analysis comparing Blending Ensemble against Bosniak-2019">`;
+      svgDca += `<text x="${padL}" y="14" class="direct-label" fill="var(--on-surface)">Clinical Net Benefit vs. Threshold Probability (He et al., 2023)</text>`;
+
+      const minNb = -0.04, maxNb = 0.20;
+      const nbToY = function(nb) {
+        return padT + pH - ((nb - minNb) / (maxNb - minNb)) * pH;
+      };
+
+      [-0.04, 0.00, 0.05, 0.10, 0.15, 0.20].forEach(function(nb) {
+        const y = nbToY(nb);
+        svgDca += `<line x1="${padL}" y1="${y}" x2="${padL + pW}" y2="${y}" class="${nb === 0 ? 'baseline' : 'gridline'}" />`;
+        svgDca += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" class="axis-text">${nb.toFixed(2)}</text>`;
+      });
+      [0.0, 0.25, 0.5, 0.75, 1.0].forEach(function(t) {
+        const x = padL + t * pW;
+        svgDca += `<text x="${x}" y="${padT + pH + 18}" text-anchor="middle" class="axis-text">${t.toFixed(2)}</text>`;
+      });
+      svgDca += `<text x="${padL + pW / 2}" y="${h - 4}" text-anchor="middle" class="axis-text">Clinical Threshold Probability</text>`;
+
+      // Treat All line
+      const allPts = [0.02, 0.08, 0.15, 0.22].map(function(t, i) {
+        const nb = prevalence - (1 - prevalence) * (t / (1 - t));
+        return (i === 0 ? `M` : `L`) + `${(padL + t * pW).toFixed(1)},${nbToY(Math.max(minNb, nb)).toFixed(1)}`;
+      }).join(` `);
+      svgDca += `<path d="${allPts}" class="series-context" />`;
+      svgDca += `<text x="${padL + 0.22 * pW + 6}" y="${nbToY(-0.025)}" class="axis-text">Treat All</text>`;
+
+      // Bosniak-2019 curve (AUC 0.783, drops below 0 around 0.65)
+      const bosniakPts = dcaThresholds.map(function(t, i) {
+        const nb = Math.max(-0.01, 0.15 * Math.pow(1 - t, 1.45) - 0.04 * t);
+        return (i === 0 ? `M` : `L`) + `${(padL + t * pW).toFixed(1)},${nbToY(nb).toFixed(1)}`;
+      }).join(` `);
+      svgDca += `<path d="${bosniakPts}" class="series-story" />`;
+      svgDca += `<text x="${padL + 0.52 * pW}" y="${nbToY(0.022)}" class="direct-label" fill="var(--tertiary)">Bosniak-2019</text>`;
+
+      // Blending Ensemble curve (AUC 0.934, stays positive above Bosniak across thresholds)
+      const blendPts = dcaThresholds.map(function(t, i) {
+        const nb = Math.max(0.01, 0.155 * Math.pow(1 - t * 0.85, 0.95));
+        return (i === 0 ? `M` : `L`) + `${(padL + t * pW).toFixed(1)},${nbToY(nb).toFixed(1)}`;
+      }).join(` `);
+      svgDca += `<path d="${blendPts}" class="series-compare" />`;
+      svgDca += `<text x="${padL + 0.60 * pW}" y="${nbToY(0.088)}" class="direct-label" fill="var(--secondary)">Blending Ensemble</text>`;
+
+      // Highlight user's tau threshold on DCA
+      const xTauDca = padL + state.tauVal * pW;
+      svgDca += `<line x1="${xTauDca}" y1="${padT}" x2="${xTauDca}" y2="${padT + pH}" stroke="var(--data-3)" stroke-width="1.5" stroke-dasharray="3 3" />`;
+      svgDca += `<text x="${xTauDca - 4}" y="${padT + 18}" text-anchor="end" class="direct-label" fill="var(--positive)">τ=${state.tauVal.toFixed(2)}</text>`;
+
+      svgDca += `</svg>`;
+      dcaStage.innerHTML = svgDca;
+    }
+
+    // =========================================================================
+    // SECTION 4: STUDIES TABLE & SHANKER ABLATION
+    // =========================================================================
+    function setStudyFilter(cat) {
+      state.studyFilter = cat;
+      const btns = document.querySelectorAll(`#study-filter-btns button`);
+      btns.forEach(function(b) {
+        const txt = b.textContent.toLowerCase();
+        const match = (cat === `all` && txt.indexOf(`all`) !== -1)
+          || (cat === `classification` && txt.indexOf(`classification`) !== -1)
+          || (cat === `edge` && txt.indexOf(`edge`) !== -1)
+          || (cat === `segmentation` && txt.indexOf(`segmentation`) !== -1);
+        b.setAttribute(`aria-pressed`, match ? `true` : `false`);
+      });
+      renderStudiesTable();
+    }
+
+    function selectStudyRow(id) {
+      state.selectedStudyId = id;
+      renderStudiesTable();
+    }
+
+    function renderStudiesTable() {
+      const wrap = document.getElementById(`studies-table-wrap`);
+      const detail = document.getElementById(`study-detail-content`);
+      if (!wrap || !detail) return;
+
+      const filtered = STUDIES_DATA.filter(function(s) {
+        return state.studyFilter === `all` || s.category === state.studyFilter;
+      });
+      if (!filtered.some(function(s) { return s.id === state.selectedStudyId; }) && filtered.length > 0) {
+        state.selectedStudyId = filtered[0].id;
+      }
+
+      let html = `<table class="fig-table">
+        <thead>
+          <tr>
+            <th>Study</th>
+            <th>Core Mechanism</th>
+            <th>Dataset</th>
+            <th>Headline Performance</th>
+            <th>Compute / Footprint</th>
+          </tr>
+        </thead>
+        <tbody>`;
+
+      filtered.forEach(function(s) {
+        const isSel = s.id === state.selectedStudyId;
+        html += `<tr tabindex="0" aria-selected="${isSel ? 'true' : 'false'}" onclick="selectStudyRow('${s.id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStudyRow('${s.id}');}">
+          <td><strong>${s.study}</strong><span class="table-note">${s.task}</span></td>
+          <td><span class="tag-chip ${s.tagClass}">${s.tag}</span></td>
+          <td>${s.dataset}</td>
+          <td class="table-mono">${s.metric}</td>
+          <td class="table-mono" style="color:var(--on-surface-variant);">${s.footprint}</td>
+        </tr>`;
+      });
+
+      html += `</tbody></table>`;
+      wrap.innerHTML = html;
+
+      const active = STUDIES_DATA.find(function(s) { return s.id === state.selectedStudyId; }) || filtered[0];
+      if (active) {
+        detail.innerHTML = `<p style="margin-bottom:var(--space-xs);"><strong>${active.study} — ${active.task}</strong></p><p>${active.pipeline}</p>`;
+      }
+    }
+
+    function renderFig4Ablation() {
+      const stage = document.getElementById(`fig4-ablation-stage`);
+      if (!stage) return;
+
+      const w = 550, h = 280;
+      const padL = 165, padR = 125, padT = 18, padB = 34;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const rowH = plotH / ABLATION_DATA.length;
+      const maxEce = 0.036;
+
+      let svg = `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Ablation chart showing ECE reduction from 0.031 to 0.007">`;
+      [0, 0.01, 0.02, 0.03].forEach(function(tick, idx) {
+        const x = padL + (tick / maxEce) * plotW;
+        svg += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT + plotH}" class="${idx === 0 ? 'baseline' : 'gridline'}" />`;
+        svg += `<text x="${x}" y="${padT + plotH + 18}" text-anchor="middle" class="axis-text">${tick.toFixed(2)}</text>`;
+      });
+
+      ABLATION_DATA.forEach(function(d, idx) {
+        const yCenter = padT + idx * rowH + rowH / 2;
+        const bw = Math.max(4, (d.ece / maxEce) * plotW);
+        const barH = 18;
+        const fillVar = d.role === `story` ? `var(--data-1)` : (d.role === `compare` ? `var(--data-2)` : `var(--data-context)`);
+        const txtCol = d.role === `story` ? `var(--tertiary)` : (d.role === `compare` ? `var(--secondary)` : `var(--on-surface-variant)`);
+
+        svg += `<text x="${padL - 10}" y="${yCenter + 4}" text-anchor="end" class="direct-label" fill="${txtCol}">${d.label}</text>`;
+        svg += `<rect x="${padL}" y="${yCenter - barH / 2}" width="${bw}" height="${barH}" fill="${fillVar}" />`;
+        svg += `<text x="${padL + bw + 6}" y="${yCenter + 4}" class="direct-label" fill="${txtCol}">${d.ece.toFixed(3)} (${d.f1}% F1)</text>`;
+      });
+
+      svg += `</svg>`;
+      stage.innerHTML = svg;
+    }
+
+    // =========================================================================
+    // SECTION 5: DEPLOYMENT STRATEGY ADVISOR
+    // =========================================================================
+    function updateDeploymentAdvisor() {
+      const hw = (document.getElementById(`dep-hardware`) || {}).value || `gpu`;
+      const risk = (document.getElementById(`dep-risk`) || {}).value || `high`;
+      const data = (document.getElementById(`dep-data`) || {}).value || `retrain`;
+      const out = document.getElementById(`deployment-output`);
+      if (!out) return;
+
+      let precision = ``;
+      let backend = ``;
+      let calibStep = ``;
+      let warningNote = ``;
+      let evidenceRef = ``;
+
+      if (hw === `gpu`) {
+        precision = `FP16 Automatic Mixed Precision`;
+        backend = `CUDA Tensor Cores`;
+        calibStep = risk === `high`
+          ? `Fit post-hoc Temperature Scaling (T) on validation logits + add confidence abstention gate (e.g., τ = 0.70).`
+          : `Standard validation ECE/Brier check; FP16 tracks FP32 within 0.003 ECE.`;
+        warningNote = `Avoid unnecessary INT8 compression when a GPU is available—FP16 halves memory with virtually zero calibration penalty.`;
+        evidenceRef = `Ozdemir & Li (2026) Table 1; Shanker et al. (2026) multi-site temperature scaling.`;
+      } else if (hw === `cpu_cnn`) {
+        if (data === `retrain`) {
+          precision = `INT8 Quantization-Aware Training (QAT)`;
+          backend = `PyTorch FBGEMM (x86 CPU)`;
+          calibStep = risk === `high`
+            ? `Train with QAT fake-quantization + Brier calibration loss, then validate per-class AUPRC on rare classes and add abstention.`
+            : `Convert QAT checkpoint to INT8; expect 3.39x–5.62x speedup on ResNet/DenseNet with tight p99/p50 tail ratio (1.02–1.15).`;
+          warningNote = `Do not assume MobileNetV2 or EfficientNet-B0 yield big CPU wins—they gain only 1.03x–1.22x INT8 speedup while being most sensitive to quantization noise.`;
+          evidenceRef = `Ozdemir & Li (2026) Tables 1, 3 & 4; Wang et al. (2024) YOLOv8n + MobileNetV2 ROI cropping.`;
+        } else {
+          precision = `INT8-PTQ ONLY with explicit per-class & calibration audit (or keep FP32 if budget allows)`;
+          backend = `PyTorch FBGEMM`;
+          calibStep = `Mandatory post-hoc Temperature Scaling + reliability diagram check before deployment; PTQ without QAT caused up to 37.6x ECE degradation on BrainMRI.`;
+          warningNote = `High risk of silent failures on borderline cases and rare classes (such as AKIEC/DF/MEL or small kidney stones) under frozen PTQ.`;
+          evidenceRef = `Ozdemir & Li (2026) Fig. 1, Table 1 & Table 3.`;
+        }
+      } else {
+        precision = data === `retrain` ? `INT8-QAT (Dynamic Linear Quantization)` : `INT8-PTQ with strict latency & ECE audit`;
+        backend = `FBGEMM ONLY (Never QNNPACK for Transformers)`;
+        calibStep = risk === `high`
+          ? `Apply Temperature Scaling per clinical site + Decision Curve Net Benefit check against current standard of care.`
+          : `Benchmark p50 and p99 latency on the exact CPU target before shipping.`;
+        warningNote = `QNNPACK drops quantized Transformer throughput to 3 samples/s (>16,000 ms p50), whereas FBGEMM runs 17x–24x faster (689–1,154 ms).`;
+        evidenceRef = `Ozdemir & Li (2026) Table 2; Shanker et al. (2026) ViT branch + site calibration.`;
+      }
+
+      out.innerHTML = `
+        <div class="stat-row" style="margin-top:0;">
+          <div class="stat">
+            <span class="stat-label">Recommended Precision</span>
+            <span class="stat-value" style="font-size:1.25rem;">${precision}</span>
+            <span class="stat-delta compare">Backend: ${backend}</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Required Reliability Safeguard</span>
+            <span style="font-size:0.95rem; line-height:1.45;">${calibStep}</span>
+          </div>
+        </div>
+        <div style="border-top: var(--hairline); padding-top: var(--space-sm); font-size:0.95rem;">
+          <p style="margin-bottom:var(--space-xs);"><strong style="color:var(--tertiary);">Critical Failure Mode to Watch:</strong> ${warningNote}</p>
+          <p class="source" style="margin:0;">Grounded in: ${evidenceRef}</p>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // SCROLL REVEAL & INIT
+    // =========================================================================
+    function initScrollReveal() {
+      const els = document.querySelectorAll(`.reveal`);
+      if (!(`IntersectionObserver` in window)) {
+        els.forEach(function(el) { el.classList.add(`visible`); });
+        return;
+      }
+      const obs = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add(`visible`);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      els.forEach(function(el) { obs.observe(el); });
+    }
+
+    document.addEventListener(`DOMContentLoaded`, function() {
+      renderFig1();
+      renderFig2();
+      renderPerClassTable();
+      renderFig3();
+      renderStudiesTable();
+      renderFig4Ablation();
+      updateDeploymentAdvisor();
+      initScrollReveal();
+    });
+  </script>
+</body>
+</html>

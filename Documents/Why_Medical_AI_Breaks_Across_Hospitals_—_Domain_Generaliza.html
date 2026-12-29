@@ -1,0 +1,2133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="figure">
+  <title>Why Medical AI Breaks Across Hospitals — Domain Generalization &amp; Adaptation</title>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Roboto+Mono:wght@100..700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces */
+      --background: #ffffff;
+      --surface-container-low: #f7f7f7;
+      --surface-container: #f2f2f2;
+      --surface-container-high: #ececec;
+
+      /* Ink */
+      --on-surface: #121212;
+      --on-surface-variant: #5f5f5f;
+
+      /* Rules */
+      --outline: #8a8a8a;
+      --outline-variant: #e3e3e3;
+
+      /* Accents */
+      --primary: #121212;
+      --on-primary: #ffffff;
+      --primary-container: #e8e8e8;
+      --on-primary-container: #121212;
+      --secondary: #1f5fa8;
+      --tertiary: #b43c0b;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #e8590c;
+      --data-2: #2f6db5;
+      --data-3: #1b8a6b;
+      --data-4: #8e5bb5;
+      --data-context: #c4c4c4;
+
+      /* Semantic */
+      --positive: #1b8a6b;
+      --warning: #b43c0b;
+      --focus: #1f5fa8;
+
+      /* Fonts */
+      --font-headline: 'Schibsted Grotesk', sans-serif;
+      --font-body: 'Newsreader', serif;
+      --font-label: 'Roboto Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --ink-rule: 1px solid var(--on-surface);
+      --hairline: 1px solid var(--outline-variant);
+      --grid-dash: 2 3;
+      --story-stroke: 3px;
+      --compare-stroke: 2px;
+      --context-stroke: 1.4px;
+      --bar-height: 6px;
+      --highlight-1: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-1) 15%, var(--background)) 60%);
+      --highlight-2: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-2) 15%, var(--background)) 60%);
+
+      /* Narrative Type Scale */
+      --display-size: clamp(2.5rem, 1.4rem + 3.8vw, 4.25rem);
+      --headline-size: clamp(1.75rem, 1.2rem + 1.9vw, 2.5rem);
+      --subhead-size: clamp(1.1875rem, 1.05rem + 0.5vw, 1.4375rem);
+      --body-size: clamp(1.0625rem, 1rem + 0.2vw, 1.1875rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-lg);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography helpers */
+    .prose-col {
+      max-width: 65ch;
+      width: 100%;
+    }
+    .kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--tertiary);
+      margin: 0 0 var(--space-sm);
+    }
+    .display-title {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.05;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+    }
+    .deck {
+      font-family: var(--font-body);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.3125rem);
+      line-height: 1.48;
+      color: var(--on-surface-variant);
+      margin: 0 0 var(--space-xl);
+      max-width: 62ch;
+    }
+    h2.section-head {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+      max-width: 34ch;
+    }
+    h3.sub-head {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.25;
+      margin: var(--space-lg) 0 var(--space-sm);
+      color: var(--on-surface);
+    }
+    p {
+      margin: 0 0 var(--space-md);
+    }
+    .prose-num {
+      font-family: var(--font-body);
+      font-variant-numeric: normal;
+    }
+
+    /* Color-keyed text highlights */
+    .hl-1 {
+      background: var(--highlight-1);
+      color: var(--tertiary);
+      font-weight: 500;
+      padding: 0 0.15em;
+    }
+    .hl-2 {
+      background: var(--highlight-2);
+      color: var(--secondary);
+      font-weight: 500;
+      padding: 0 0.15em;
+    }
+
+    /* Section spacing & dividers */
+    .masthead {
+      padding-bottom: var(--space-xl);
+      border-bottom: var(--ink-rule);
+    }
+    .narrative-section {
+      padding-top: var(--space-2xl);
+      border-top: var(--hairline);
+    }
+    .narrative-section:first-of-type {
+      border-top: none;
+      padding-top: var(--space-xl);
+    }
+
+    /* Ink-ruled stat blocks */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-lg);
+      margin-top: var(--space-lg);
+    }
+    .stat {
+      border-top: var(--ink-rule);
+      padding-top: var(--space-sm);
+      border-radius: var(--rounded-lg);
+    }
+    .stat-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      margin: 0 0 var(--space-xs);
+    }
+    .stat-value {
+      font-family: var(--font-label);
+      font-size: clamp(1.5rem, 1.25rem + 0.8vw, 2rem);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-xs);
+    }
+    .stat-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--tertiary);
+      margin: 0;
+    }
+    .stat-delta.compare {
+      color: var(--secondary);
+    }
+    .stat-delta.neutral {
+      color: var(--on-surface-variant);
+    }
+    .stat-bar {
+      height: var(--bar-height);
+      background: var(--surface-container-high);
+      margin-top: var(--space-sm);
+      overflow: hidden;
+    }
+    .stat-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--data-1);
+      transition: width var(--dur-long) var(--ease-out);
+    }
+    .stat-bar.compare > span {
+      background: var(--data-2);
+    }
+
+    /* Figure / Chart Block */
+    .figure-block {
+      margin: var(--space-xl) 0 var(--space-lg);
+      width: 100%;
+    }
+    .figure-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      margin-bottom: var(--space-sm);
+    }
+    .chart-title {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: -0.015em;
+      line-height: 1.2;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-xs);
+    }
+    .chart-sub, .source {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+    .figure-block .source {
+      margin-top: var(--space-sm);
+      padding-top: var(--space-xs);
+      border-top: var(--hairline);
+    }
+
+    /* Buttons & Segmented Controls */
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .btn {
+      font-family: var(--font-headline);
+      font-size: 0.875rem;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline);
+      background-color: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-in-out), border-color var(--dur-micro) var(--ease-in-out), color var(--dur-micro) var(--ease-in-out);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .btn:hover:not(:disabled) {
+      border-color: var(--on-surface);
+      background-color: var(--surface-container-low);
+    }
+    .btn.active, .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn.active:hover:not(:disabled), .btn-primary:hover:not(:disabled) {
+      background-color: color-mix(in srgb, var(--primary) 85%, var(--background));
+      border-color: color-mix(in srgb, var(--primary) 85%, var(--background));
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Controls Sidebar / Panel */
+    .workbench {
+      container-type: inline-size;
+      margin: var(--space-xl) 0 var(--space-lg);
+    }
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    @container (max-width: 780px) {
+      .workbench-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .aside-panel {
+      background-color: var(--surface-container-low);
+      border-top: var(--ink-rule);
+      padding: var(--space-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .control-readout {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    input[type="range"] {
+      width: 100%;
+      min-height: 44px;
+      accent-color: var(--data-1);
+      cursor: pointer;
+      margin: 0;
+    }
+    select.field-select {
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-xl) var(--space-xs) var(--space-sm);
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+    }
+
+    /* SVG Newsroom Chart Styling */
+    .chart-wrap {
+      width: 100%;
+      min-height: 260px;
+      position: relative;
+    }
+    svg.newsroom-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+    .gridline {
+      stroke: var(--outline-variant);
+      stroke-width: 1;
+      stroke-dasharray: var(--grid-dash);
+    }
+    .baseline {
+      stroke: var(--on-surface);
+      stroke-width: 1;
+    }
+    .axis-tick {
+      font-family: var(--font-label);
+      font-size: 11px;
+      fill: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .series-context {
+      stroke: var(--data-context);
+      stroke-width: var(--context-stroke);
+      fill: none;
+    }
+    .series-compare {
+      stroke: var(--data-2);
+      stroke-width: var(--compare-stroke);
+      fill: none;
+      stroke-linejoin: round;
+    }
+    .series-story {
+      stroke: var(--data-1);
+      stroke-width: var(--story-stroke);
+      fill: none;
+      stroke-linejoin: round;
+    }
+    .series-story-end {
+      fill: var(--data-1);
+    }
+    .label-story {
+      fill: var(--tertiary);
+      font-family: var(--font-label);
+      font-size: 12px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .label-compare {
+      fill: var(--secondary);
+      font-family: var(--font-label);
+      font-size: 12px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+    .label-context {
+      fill: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .anno-text {
+      fill: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 11px;
+    }
+    .anno-leader {
+      stroke: var(--on-surface);
+      stroke-width: 1;
+      fill: none;
+    }
+
+    /* Draw-in animation on scroll */
+    .draw-line {
+      transition: stroke-dashoffset var(--dur-long) var(--ease-out);
+    }
+
+    /* Canvas Phantom Frame */
+    .canvas-pair {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+    .canvas-card {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .canvas-frame {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      min-height: 220px;
+      background-color: var(--on-surface);
+      border: 1px solid var(--outline-variant);
+      display: block;
+    }
+
+    /* Two-column split for paired sections */
+    .split-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+      gap: var(--space-xl);
+      margin-top: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Collapsible details */
+    details.method-note {
+      border-top: var(--hairline);
+      border-bottom: var(--hairline);
+      padding: var(--space-md) 0;
+      margin: var(--space-lg) 0;
+      max-width: 65ch;
+    }
+    details.method-note summary {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--secondary);
+      cursor: pointer;
+      list-style: none;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    details.method-note summary::-webkit-details-marker { display: none; }
+    details.method-note summary::after {
+      content: "+";
+      font-size: 1.125rem;
+      color: var(--on-surface);
+    }
+    details.method-note[open] summary::after {
+      content: "−";
+    }
+    details.method-note .note-body {
+      padding-top: var(--space-sm);
+      font-size: 0.96rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* Newsroom Table */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: var(--space-md);
+    }
+    table.newsroom-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.95rem;
+    }
+    table.newsroom-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+      border-bottom: var(--ink-rule);
+      white-space: nowrap;
+    }
+    table.newsroom-table td {
+      padding: var(--space-md) var(--space-md) var(--space-md) 0;
+      border-bottom: var(--hairline);
+      vertical-align: top;
+    }
+    table.newsroom-table td.num, table.newsroom-table th.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    table.newsroom-table tr:hover td {
+      background-color: var(--surface-container-low);
+    }
+    .tag-chip {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      background-color: var(--surface-container);
+      color: var(--on-surface-variant);
+      padding: 0.15rem 0.45rem;
+      border-radius: var(--rounded-full);
+      white-space: nowrap;
+    }
+    .tag-chip.accent {
+      color: var(--tertiary);
+      background-color: color-mix(in srgb, var(--data-1) 12%, var(--background));
+    }
+
+    /* Causal Diagram Interactive Node Highlight */
+    .causal-node {
+      cursor: pointer;
+      transition: opacity var(--dur-micro) var(--ease-in-out);
+    }
+    .causal-caption {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      background-color: var(--surface-container-low);
+      padding: var(--space-sm) var(--space-md);
+      border-left: 2px solid var(--data-1);
+      margin-top: var(--space-sm);
+    }
+
+    /* Sources footer */
+    .sources-footer {
+      margin-top: var(--space-2xl);
+      padding-top: var(--space-lg);
+      border-top: var(--ink-rule);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      line-height: 1.65;
+    }
+    .sources-footer ol {
+      padding-left: var(--space-lg);
+      margin: var(--space-sm) 0 0;
+    }
+    .sources-footer li {
+      margin-bottom: var(--space-xs);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-lg) var(--space-md) var(--space-2xl);
+      }
+      .stat-row {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .figure-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- MASTHEAD -->
+    <header class="masthead">
+      <p class="kicker">Medical Imaging · Domain Generalization &amp; Adaptation</p>
+      <h1 class="display-title">Why Medical AI Breaks Outside Its Home Hospital—and Four Ways to Make It Generalize</h1>
+      <p class="deck">Deep networks match or surpass clinicians on scans from their training hospital, then fail sharply when the CT scanner, radiation dose, reconstruction filter, or imaging modality changes. Across five recent studies in segmentation, pulmonary nodule detection, and emphysema quantification, causality, Fourier mixing, invariant feature selection, and domain attention close the gap.</p>
+
+      <div class="stat-row" aria-label="Headline findings across the five studies">
+        <div class="stat">
+          <p class="stat-label">Prostate Site-F → Rest (Ouyang et al.)</p>
+          <p class="stat-value">37.82 → 73.23</p>
+          <p class="stat-delta">+35.40 Dice via GIN + IPA</p>
+          <div class="stat-bar"><span style="width: 73.2%;"></span></div>
+        </div>
+        <div class="stat">
+          <p class="stat-label">Strong Dose Bias Exp 3 (Carvalho et al.)</p>
+          <p class="stat-value">+15% F1</p>
+          <p class="stat-delta">KS / ePA feature selection</p>
+          <div class="stat-bar"><span style="width: 82%;"></span></div>
+        </div>
+        <div class="stat">
+          <p class="stat-label">CBCT Pre-Molar Shift (Sahu et al.)</p>
+          <p class="stat-value">0.574 → 0.885</p>
+          <p class="stat-delta">+0.311 Dice via 3D FDA</p>
+          <div class="stat-bar"><span style="width: 88.5%;"></span></div>
+        </div>
+        <div class="stat">
+          <p class="stat-label">PN9 SANet → Russia CT (Xu et al.)</p>
+          <p class="stat-value">64.46% → 20.77%</p>
+          <p class="stat-delta compare">−43.69 FROC unadapted drop</p>
+          <div class="stat-bar compare"><span style="width: 20.8%;"></span></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: THE ACQUISITION SHIFT TRAP -->
+    <section class="narrative-section" id="sec-collapse">
+      <div class="prose-col">
+        <p class="kicker">01 · The Problem</p>
+        <h2 class="section-head">Changing the scanner, dose, or denoising filter silently breaks clinical models</h2>
+        <p>When a radiologist moves from one hospital to another, anatomical landmarks stay recognizable even when contrast, slice thickness, or noise textures change. Deep neural networks lack that resilience. Across the source studies, <span class="hl-2">standard empirical risk minimization (ERM)</span> learns decision rules entangled with two brittle artifacts of how an image was captured—termed <em>acquisition shift</em>.</p>
+        <p>First, <strong>domain-dependent features</strong>—raw pixel intensities, noise floors, and texture profiles—shift dramatically across modalities (such as abdominal CT versus T2-SPIR MRI) or subtly within a single modality. In the Multi-Ethnic Study of Atherosclerosis (MESA) Lung Study of 3,205 participants, Zhang and colleagues show that intensity differences across GE and Siemens CT scanners inside the lung window (−1024 to −700 Hounsfield units) are too subtle for standard image-translation GANs to distinguish, yet shift emphysema measurements anchored near −950 HU. Second, <strong>shifted-correlation effects</strong> occur when a confounder—such as hospital site bias, patient selection, or radiation dose—spuriously links background objects or image noise to pathology. When deployed in a new clinic, <span class="hl-1">specialized generalization and adaptation methods</span> recover performance without collecting massive new labeled datasets.</p>
+      </div>
+
+      <!-- INTERACTIVE VISUAL 1: GENERALIZATION COLLAPSE EXPLORER -->
+      <figure class="figure-block" aria-labelledby="collapse-chart-title">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title" id="collapse-chart-title">Cross-domain performance collapse and recovery across benchmarks</h3>
+            <p class="chart-sub" id="collapse-chart-sub">Dice score (0–100) comparing ERM baseline, peer methods, and GIN+IPA causal augmentation</p>
+          </div>
+          <div class="btn-row" role="group" aria-label="Select cross-domain benchmark">
+            <button type="button" class="btn active" id="btn-bench-seg" onclick="selectBenchmark('seg')">Abdominal, Cardiac &amp; Prostate (Dice)</button>
+            <button type="button" class="btn" id="btn-bench-nodule" onclick="selectBenchmark('nodule')">Multi-Center Lung CT (FROC %)</button>
+            <button type="button" class="btn" id="btn-bench-cbct" onclick="selectBenchmark('cbct')">CBCT Filter Shift (Dice)</button>
+          </div>
+        </div>
+
+        <div class="chart-wrap" style="min-height: 310px;">
+          <svg id="collapse-svg" class="newsroom-svg" viewBox="0 0 920 330" role="img" aria-label="Benchmark comparison chart"></svg>
+        </div>
+
+        <div class="stat-row" id="collapse-stats"></div>
+        <p class="source" id="collapse-source">Source: Ouyang et al. (2023), IEEE Trans. Med. Imaging, Table II. All models trained on a single source domain and evaluated on unseen targets.</p>
+      </figure>
+    </section>
+
+    <!-- SECTION 2: CAUSAL INTERVENTION (OUYANG 2023) -->
+    <section class="narrative-section" id="sec-causality">
+      <div class="prose-col">
+        <p class="kicker">02 · Single-Source Causal Augmentation</p>
+        <h2 class="section-head">Randomizing non-linear textures and mixing backgrounds forces models to rely on anatomy</h2>
+        <p>What if you have labeled scans from <em>only one</em> hospital or scanner and zero target-domain images? Ouyang and colleagues frame medical image generation through a Structural Causal Model: an image <em>X</em> arises from a domain-independent anatomical content factor <em>C</em> (which causes the true segmentation mask <em>Y</em> via shape representation <em>S</em>) and a domain-dependent acquisition factor <em>A</em>.</p>
+        <p>To prevent a U-Net from memorizing <em>A</em>, the authors perform virtual causal interventions using two stacked modules. <strong>Global Intensity Non-Linear Augmentation (GIN)</strong> passes each training slice through a 4-layer, 2-channel convolutional network whose Gaussian weights are resampled every iteration, interleaved with Leaky ReLU non-linearities and blended back with the original scan via <span class="hl-1">random interpolation α ~ U(0, 1)</span>. Because intensities shift unpredictably every step while shapes stay fixed, only geometry remains predictive. Still, GIN alone preserves texture correlations between the target organ and background tissue. <strong>Interventional Pseudo-Correlation Augmentation (IPA)</strong> breaks that confounding link by blending two independent GIN images across a smooth cubic B-spline map, <span class="hl-2">perturbing foreground and background appearances independently</span>.</p>
+      </div>
+
+      <!-- INTERACTIVE VISUAL 2: LIVE GIN + IPA SIMULATOR + ABLATIONS -->
+      <div class="workbench">
+        <div class="figure-header">
+          <div>
+            <h3 class="chart-title">Interactive GIN + IPA Causal Intervention Simulator</h3>
+            <p class="chart-sub">Explore how network depth, original-image interpolation (α), and B-spline IPA blending transform an abdominal CT phantom</p>
+          </div>
+        </div>
+
+        <div class="workbench-grid">
+          <!-- Left: Live Canvas Simulator -->
+          <div>
+            <div class="canvas-pair">
+              <div class="canvas-card">
+                <span class="chart-sub">1. Source Scan + Spurious Artifact</span>
+                <canvas id="canvas-source" class="canvas-frame" width="260" height="260" aria-label="Synthetic abdominal source scan with liver, spleen, kidneys, and a spurious background marker"></canvas>
+              </div>
+              <div class="canvas-card">
+                <span class="chart-sub" id="aug-canvas-label">2. GIN (4 layers) + IPA Output</span>
+                <canvas id="canvas-aug" class="canvas-frame" width="260" height="260" aria-label="Transformed scan after GIN random convolutional network and optional IPA B-spline blending"></canvas>
+              </div>
+            </div>
+
+            <div class="causal-caption" id="causal-readout">
+              <strong>4-layer GIN + IPA (proposed):</strong> Non-linear intensities scramble scanner appearance while α interpolation preserves organ boundaries. B-spline IPA independently alters the background and spurious marker so the segmentation network ignores context bias.
+            </div>
+          </div>
+
+          <!-- Right: Controls + Empirical Ablation Mini-Chart -->
+          <div class="aside-panel">
+            <div class="control-group">
+              <label class="control-label" for="select-gin-layers">
+                <span>GIN Conv Layers (2 channels)</span>
+                <span class="control-readout" id="readout-gin-dice">Abdominal Dice: 86.04</span>
+              </label>
+              <select id="select-gin-layers" class="field-select" onchange="updateCausalSim()">
+                <option value="2">2 layers (84.26 Dice — mild non-linearity)</option>
+                <option value="4" selected>4 layers (86.04 Dice — proposed sweet spot)</option>
+                <option value="8">8 layers (85.66 Dice — heavier texture shift)</option>
+                <option value="16">16 layers (79.17 Dice — over-aggressive shift)</option>
+              </select>
+            </div>
+
+            <div class="control-group">
+              <label class="control-label" for="slider-alpha">
+                <span>Interpolation α (0 = orig, 1 = pure GIN)</span>
+                <span class="control-readout" id="readout-alpha">α = 0.55</span>
+              </label>
+              <input type="range" id="slider-alpha" min="0" max="1" step="0.05" value="0.55" oninput="updateCausalSim()">
+              <p class="chart-sub" id="alpha-warning">At α = 1.00 (no interpolation), Ouyang et al. observe total collapse to 5.41 Dice.</p>
+            </div>
+
+            <div class="control-group">
+              <span class="control-label">
+                <span>Interventional Blending (IPA)</span>
+                <span class="control-readout" id="readout-ipa-mode">GIN + IPA active</span>
+              </span>
+              <div class="btn-row">
+                <button type="button" class="btn active" id="btn-ipa-on" onclick="setIpaMode(true)">GIN + IPA (B-spline)</button>
+                <button type="button" class="btn" id="btn-ipa-off" onclick="setIpaMode(false)">GIN only</button>
+                <button type="button" class="btn" id="btn-new-seed" onclick="resampleGinWeights()">Resample Weights</button>
+              </div>
+            </div>
+
+            <div class="chart-wrap" style="min-height: 165px;">
+              <svg id="gin-ablation-svg" class="newsroom-svg" viewBox="0 0 380 175" role="img" aria-label="GIN layer depth ablation and GIN vs GIN+IPA prostate gain"></svg>
+            </div>
+          </div>
+        </div>
+
+        <p class="source">Source: Ouyang et al. (2023), Tables III–V &amp; Fig. 3–5. Prostate Site C→Rest improves from 47.38 (GIN-only) to 59.11 (GIN+IPA), whereas scalar Mixup achieves 49.27 and superpixel maps reach 51.70.</p>
+      </div>
+
+      <details class="method-note">
+        <summary>Methodology note: Retaining source-domain accuracy via prediction-agreement ensembling</summary>
+        <div class="note-body">
+          <p>Suppressing domain-specific intensities slightly lowers accuracy on the original source domain (for instance, 91.76 ERM vs. 89.81 proposed on abdominal CT). When test-domain identity is unknown, Ouyang et al. ensemble the standard ERM model and the causal GIN+IPA model by measuring their Dice overlap: if agreement exceeds 95%, the ensemble outputs the ERM mask; between 85% and 95%, it averages both predictions; below 85%, it trusts the causal model alone—recovering source CT Dice to 92.07 while maintaining 86.38 on unseen MRI.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- SECTION 3: FREQUENCY & FEATURE SURGERY (SAHU 2023 & CARVALHO 2023) -->
+    <section class="narrative-section" id="sec-freq-feat">
+      <div class="prose-col">
+        <p class="kicker">03 · Frequency Mixing &amp; Feature Selection</p>
+        <h2 class="section-head">Swapping low-frequency Fourier amplitudes or pruning dose-sensitive features isolates stable anatomy</h2>
+        <p>When unlabeled target scans or multiple acquisition settings are available, two lightweight strategies avoid retraining large architectures from scratch. In cone-beam CT tooth segmentation, Sahu and colleagues adapt <strong>3D Fourier Domain Adaptation (3D FDA)</strong>: replacing the low-frequency amplitude spectrum of a smoothed source scan (Planmeca AINO™ filter) with that of a sharper unfiltered target scan, while keeping the source phase intact so anatomical boundaries never warp.</p>
+        <p>For pulmonary fibrosis staging across CT radiation doses, Carvalho and colleagues freeze a trained ResNet50 or Vision Transformer backbone and rank every latent feature by its <strong>label-conditioned dose invariance</strong>. When spurious correlations tie radiation dose to disease severity, <span class="hl-1">Kolmogorov–Smirnov (KS) and Empirical Posterior Agreement (ePA)</span> selection outperform <span class="hl-2">Pearson correlation (PC) and unstable KL divergence</span>, recovering up to 15% F1 on unseen doses.</p>
+      </div>
+
+      <div class="split-grid">
+        <!-- 3A: 3D FOURIER DOMAIN ADAPTATION -->
+        <figure class="figure-block" style="margin: 0;" aria-labelledby="fda-title">
+          <h3 class="chart-title" id="fda-title">3A. 3D Fourier Domain Adaptation across CBCT teeth</h3>
+          <p class="chart-sub">Select frequency swap schedule β to inspect Dice (mean ± std) vs. Histogram Matching &amp; Source-only</p>
+
+          <div class="btn-row" style="margin: var(--space-md) 0;" role="group" aria-label="Select 3D FDA beta schedule">
+            <button type="button" class="btn" id="btn-fda-b05" onclick="selectFdaSchedule('b05')">β = {0.05}</button>
+            <button type="button" class="btn active" id="btn-fda-b051" onclick="selectFdaSchedule('b051')">β = {0.05, 0.1}</button>
+            <button type="button" class="btn" id="btn-fda-b0512" onclick="selectFdaSchedule('b0512')">β = {0.05, 0.1, 0.2}</button>
+          </div>
+
+          <div class="chart-wrap" style="min-height: 250px;">
+            <svg id="fda-svg" class="newsroom-svg" viewBox="0 0 460 250" role="img" aria-label="CBCT Dice comparison across Pre-molar, 1-Molar, and 2-Molar"></svg>
+          </div>
+
+          <div class="causal-caption" id="fda-caption">
+            <strong>β = {0.05, 0.1}:</strong> Optimal for Pre-Molar teeth (0.885 ± 0.065 Dice vs. 0.574 source-only). Adding β = 0.2 over-mutates pre-molars (0.841), though 2-Molar peaks at 0.953 ± 0.011.
+          </div>
+          <p class="source">Source: Sahu et al. (2023), IEEE ISBI, Tables 4–6 (n = 36 ex-vivo teeth, 3D U-Net fine-tuned 50 epochs).</p>
+        </figure>
+
+        <!-- 3B: DOSE-INVARIANT FEATURE SELECTION -->
+        <figure class="figure-block" style="margin: 0;" aria-labelledby="dose-title">
+          <h3 class="chart-title" id="dose-title">3B. Dose-invariant feature selection under spurious bias</h3>
+          <p class="chart-sub">Inspect label distributions p(Y|D) across training doses d vs. d' and metric behavior</p>
+
+          <div class="btn-row" style="margin: var(--space-md) 0;" role="group" aria-label="Select Carvalho et al. experiment">
+            <button type="button" class="btn" id="btn-dose-exp1" onclick="selectDoseExp(1)">Exp 1: Uniform</button>
+            <button type="button" class="btn" id="btn-dose-exp2" onclick="selectDoseExp(2)">Exp 2: Mild Bias</button>
+            <button type="button" class="btn active" id="btn-dose-exp3" onclick="selectDoseExp(3)">Exp 3: Strong Confound</button>
+          </div>
+
+          <div class="chart-wrap" style="min-height: 250px;">
+            <svg id="dose-svg" class="newsroom-svg" viewBox="0 0 460 250" role="img" aria-label="Fibrosis stage distribution across doses and OOD F1 gain"></svg>
+          </div>
+
+          <div class="causal-caption" id="dose-caption">
+            <strong>Exp 3 (Strong Spurious Correlation):</strong> Dose d contains 0% healthy (Y=0) and 67% advanced fibrosis (Y=2), while d' reverses it. KS and ePA boost unseen-dose F1 by +15% over baseline and ~5% over Pearson correlation, with &lt;2% in-distribution drop.
+          </div>
+          <p class="source">Source: Carvalho et al. (2023), IEEE ISBI, Table 1 &amp; Section 3.1 (230 patients, 690 CT scans, ResNet50 &amp; ViT).</p>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SECTION 4: DOMAIN ATTENTION (XU 2024 & ZHANG 2024) -->
+    <section class="narrative-section" id="sec-attention">
+      <div class="prose-col">
+        <p class="kicker">04 · Domain Attention Inside the Network</p>
+        <h2 class="section-head">When shifts are multi-center or sub-visual, networks condition on 3D slice context or scanner priors</h2>
+        <p>Both 2024 studies insert lightweight <strong>domain attention</strong> gates inside deep backbones—but adapt to fundamentally different physical constraints. In multi-center thoracic CT nodule detection across LUNA16, Tianchi, Russia, and PN9 (totalling 10,561 scans), Xu and colleagues show that 3D global pooling blurs away small spherical nodules (&lt;5 mm). Their plug-and-play <strong>Slice Grouped Domain Attention (SGDA)</strong> splits features into <em>G = 4</em> slice groups along Axial, Coronal, and Sagittal axes, soft-routes them across <span class="hl-1">N = 3 universal SGSE adapters</span> without needing hospital labels, and fuses all three views via grouped Three-Way Cross Attention.</p>
+        <p>By contrast, in the MESA Lung emphysema study, Zhang and colleagues deal with intensity shifts across GE and Siemens scanners that are visually imperceptible. Their <strong>UNet-DAttn</strong> module computes a 512-bin <span class="hl-2">CDF<sub>diff</sub> = CDF<sub>scan</sub> − CDF<sub>scanner</sub></span> curve in the lung Hounsfield range (−1024 to −700 HU), projects it through a 256-D MLP + Sigmoid gate, and rescales U-Net decoder channels so each voxel is judged against its scanner's exact intensity baseline.</p>
+      </div>
+
+      <div class="split-grid">
+        <!-- 4A: SGDA ABLATION & SOFT ASSIGNMENT EXPLORER -->
+        <figure class="figure-block" style="margin: 0;" aria-labelledby="sgda-title">
+          <h3 class="chart-title" id="sgda-title">4A. SGDA ablation anatomy across directions, groups, adapters, and depth</h3>
+          <p class="chart-sub">Average FROC (%) across LUNA16, Tianchi, and Russia datasets (NoduleNet backbone)</p>
+
+          <div class="btn-row" style="margin: var(--space-md) 0;" role="group" aria-label="Select SGDA ablation dimension">
+            <button type="button" class="btn active" id="btn-sgda-dir" onclick="selectSgdaAblation('dir')">Directions</button>
+            <button type="button" class="btn" id="btn-sgda-groups" onclick="selectSgdaAblation('groups')">Groups (G)</button>
+            <button type="button" class="btn" id="btn-sgda-adapters" onclick="selectSgdaAblation('adapters')">Adapters (N)</button>
+            <button type="button" class="btn" id="btn-sgda-loc" onclick="selectSgdaAblation('loc')">Block Location</button>
+          </div>
+
+          <div class="chart-wrap" style="min-height: 245px;">
+            <svg id="sgda-svg" class="newsroom-svg" viewBox="0 0 460 245" role="img" aria-label="SGDA FROC ablation chart"></svg>
+          </div>
+
+          <div class="causal-caption" id="sgda-caption">
+            <strong>Three-way fusion matters:</strong> Single-axis grouping reaches 61.67–62.83% FROC; combining all three axes without cross-attention hits 64.07%; full ACS + Three-Way Cross Attention reaches 65.39% (39.82M params, +4.78% over uniNoduleNet).
+          </div>
+          <p class="source">Source: Xu et al. (2024), IEEE/ACM TCBB, Tables 3–7. On large-scale PN9, *SGDASANet w/ CA improves uniSANet from 64.46% to 69.36% FROC.</p>
+        </figure>
+
+        <!-- 4B: MESA CDF_DIFF DOMAIN ATTENTION MECHANISM -->
+        <figure class="figure-block" style="margin: 0;" aria-labelledby="mesa-title">
+          <h3 class="chart-title" id="mesa-title">4B. Quantitative scanner priors (CDF<sub>diff</sub>) for emphysema CT</h3>
+          <p class="chart-sub">Illustrative schematic of how scanner CDF differences near −950 HU drive UNet-DAttn channel gating</p>
+
+          <div class="btn-row" style="margin: var(--space-md) 0;" role="group" aria-label="Select MESA CT scanner prior mode">
+            <button type="button" class="btn active" id="btn-mesa-diff" onclick="selectMesaMode('diff')">Proposed: CDF<sub>diff</sub> (512 bins → 256-D)</button>
+            <button type="button" class="btn" id="btn-mesa-scanner" onclick="selectMesaMode('scanner')">CDF<sub>scanner</sub> only (low variance)</button>
+            <button type="button" class="btn" id="btn-mesa-unet" onclick="selectMesaMode('unet')">Regular U-Net (no prior)</button>
+          </div>
+
+          <div class="chart-wrap" style="min-height: 245px;">
+            <svg id="mesa-svg" class="newsroom-svg" viewBox="0 0 460 245" role="img" aria-label="Schematic of lung CT cumulative density function difference and decoder channel attention"></svg>
+          </div>
+
+          <div class="causal-caption" id="mesa-caption">
+            <strong>Why CDF<sub>diff</sub> generalizes to unseen LightSpeed VCT:</strong> Subtracting the healthy non-smoking scanner baseline (CDF<sub>scanner</sub>) from each scan's CDF isolates true emphysema shift from scanner calibration across only 3 training scanners.
+          </div>
+          <p class="source">Source: Zhang et al. (2024), IEEE ISBI, MESA Exam 5 (3,205 participants; 300 train scans across 3 scanners, 30 OOD LightSpeed VCT scans).</p>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SECTION 5: COMPARATIVE SYNTHESIS MATRIX -->
+    <section class="narrative-section" id="sec-matrix">
+      <div class="prose-col">
+        <p class="kicker">05 · Synthesis &amp; Selection Guide</p>
+        <h2 class="section-head">Matching the robustness mechanism to your clinical data constraints</h2>
+        <p>No single method solves every medical domain shift. The decisive factor is what information is available at training time—and whether the shift alters macro-level contrast across modalities or micro-level voxel distributions inside a single protocol.</p>
+      </div>
+
+      <div class="btn-row" style="margin: var(--space-md) 0;" role="group" aria-label="Filter methods by clinical constraint">
+        <button type="button" class="btn active" id="filter-all" onclick="filterMatrix('all')">All Five Methods</button>
+        <button type="button" class="btn" id="filter-zero" onclick="filterMatrix('zero')">Zero Target Data</button>
+        <button type="button" class="btn" id="filter-ct" onclick="filterMatrix('ct')">CT / Scanner Shift</button>
+        <button type="button" class="btn" id="filter-plug" onclick="filterMatrix('plug')">No Backbone Retrain / Plug-in</button>
+      </div>
+
+      <div class="table-scroll">
+        <table class="newsroom-table" id="synthesis-table">
+          <thead>
+            <tr>
+              <th scope="col">Method &amp; Study</th>
+              <th scope="col">Setting</th>
+              <th scope="col">Target / Extra Data</th>
+              <th scope="col">Mechanism</th>
+              <th scope="col" class="num">Verified Benchmark Gain</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SOURCES FOOTER -->
+    <footer class="sources-footer">
+      <strong>Sources &amp; Empirical Grounding</strong>
+      <ol>
+        <li>Ouyang, C., Chen, C., Li, S., Li, Z., Qin, C., Bai, W., &amp; Rueckert, D. (2023). <em>Causality-Inspired Single-Source Domain Generalization for Medical Image Segmentation.</em> IEEE Transactions on Medical Imaging, 42(4), 1095–1106.</li>
+        <li>Carvalho, J. B. S., Cotrini, C., Laumer, F., Euler, A., Martini, K., Frauenfelder, T., &amp; Buhmann, J. M. (2023). <em>Domain Generalization for Diagnosis of Pulmonary Fibrosis Using Dose-Invariant Feature Selection.</em> IEEE 20th International Symposium on Biomedical Imaging (ISBI).</li>
+        <li>Sahu, P., Paniagua, B., Fishbaugh, J., Vicory, J., &amp; Khan, A. (2023). <em>3D Fourier Domain Adaptation for Improving CBCT Tooth Segmentation Under Scanner Parameter Shift.</em> IEEE International Symposium on Biomedical Imaging (ISBI).</li>
+        <li>Xu, R., Liu, Z., Luo, Y., Hu, H., Shen, L., Du, B., Kuang, K., &amp; Yang, J. (2024). <em>SGDA: Towards 3D Universal Pulmonary Nodule Detection via Slice Grouped Domain Attention.</em> IEEE/ACM Transactions on Computational Biology and Bioinformatics.</li>
+        <li>Zhang, X., Angelini, E. D., Hoffman, E. A., Watson, K. E., Smith, B. M., Barr, R. G., &amp; Laine, A. F. (2024). <em>Robust Quantification of Percent Emphysema on CT via Domain Attention: The Multi-Ethnic Study of Atherosclerosis (MESA) Lung Study.</em> Proc. IEEE International Symposium on Biomedical Imaging (ISBI).</li>
+      </ol>
+    </footer>
+
+  </main>
+
+  <script>
+    /* =========================================================================
+       TOKEN READER FOR CANVAS & SVG (No inline hex/rgb outside :root)
+       ========================================================================= */
+    function cssVar(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    const PALETTE = {
+      bg: cssVar('--background'),
+      surfaceLow: cssVar('--surface-container-low'),
+      surfaceHigh: cssVar('--surface-container-high'),
+      ink: cssVar('--on-surface'),
+      muted: cssVar('--on-surface-variant'),
+      outline: cssVar('--outline'),
+      grid: cssVar('--outline-variant'),
+      story: cssVar('--data-1'),
+      compare: cssVar('--data-2'),
+      green: cssVar('--data-3'),
+      context: cssVar('--data-context'),
+      tertiary: cssVar('--tertiary'),
+      secondary: cssVar('--secondary')
+    };
+
+    /* =========================================================================
+       SECTION 1: COLLAPSE & RECOVERY BENCHMARK EXPLORER
+       ========================================================================= */
+    const BENCHMARKS = {
+      seg: {
+        sub: `Dice score (0–100) comparing ERM baseline, RandConv, and proposed GIN+IPA across unseen target domains`,
+        source: `Source: Ouyang et al. (2023), IEEE Trans. Med. Imaging, Table II. Models trained on 1 source domain only.`,
+        yMin: 30,
+        yMax: 100,
+        unit: ``,
+        categories: [
+          { label: `CT → MRI`, erm: 77.31, peer: 80.66, proposed: 86.31, upper: 90.85 },
+          { label: `MRI → CT`, erm: 67.59, peer: 74.69, proposed: 79.62, upper: 91.76 },
+          { label: `bSSFP → LGE`, erm: 75.99, peer: 83.73, proposed: 85.01, upper: 88.15 },
+          { label: `Prostate Avg`, erm: 56.59, peer: 57.74, proposed: 70.37, upper: 85.01 },
+          { label: `Prostate F→Rest`, erm: 37.82, peer: 36.52, proposed: 73.23, upper: 84.92 }
+        ],
+        peerName: `RandConv`,
+        ermName: `ERM baseline`,
+        proposedName: `GIN + IPA (Proposed)`,
+        stats: [
+          { label: `Abdominal CT → MRI`, val: `86.31 Dice`, delta: `+9.00 vs. ERM (77.31)`, pct: 86.3 },
+          { label: `Cardiac bSSFP → LGE`, val: `85.01 Dice`, delta: `+9.02 vs. ERM (75.99)`, pct: 85.0 },
+          { label: `Prostate Overall (6 sites)`, val: `70.37 Dice`, delta: `+13.79 vs. ERM (56.59)`, pct: 70.4 },
+          { label: `Worst-Case Site F → Rest`, val: `73.23 Dice`, delta: `+35.40 vs. ERM (37.82)`, pct: 73.2 }
+        ]
+      },
+      nodule: {
+        sub: `Free-Response ROC sensitivity (%) at 0.125–8 FPs/scan across multi-center thoracic CT cohorts`,
+        source: `Source: Xu et al. (2024), IEEE/ACM TCBB, Table 3 & Table 15. SANet (PN9-trained) drops to 20.77% on Russia; multi-center SGDANoduleNet reaches 65.39% avg.`,
+        yMin: 15,
+        yMax: 90,
+        unit: `%`,
+        categories: [
+          { label: `LUNA16 (601)`, erm: 79.88, peer: 82.63, proposed: 81.91 },
+          { label: `Tianchi (800)`, erm: 68.60, peer: 73.29, proposed: 77.13 },
+          { label: `Russia (364)`, erm: 33.35, peer: 38.50, proposed: 37.15 },
+          { label: `3-Center Avg`, erm: 60.61, peer: 64.80, proposed: 65.39 },
+          { label: `PN9 (8,796)`, erm: 64.46, peer: 68.09, proposed: 69.36 }
+        ],
+        peerName: `DANoduleNet / DASANet`,
+        ermName: `uniNoduleNet / uniSANet`,
+        proposedName: `SGDA (Ours)`,
+        stats: [
+          { label: `PN9 SANet → Russia (Zero-Shot)`, val: `20.77%`, delta: `−43.69 vs. PN9 (64.46%)`, pct: 20.8, compare: true },
+          { label: `Tianchi Multi-Center FROC`, val: `77.13%`, delta: `+8.53 vs. uniNoduleNet`, pct: 77.1 },
+          { label: `3-Center Mean FROC`, val: `65.39%`, delta: `+4.78 vs. uniNoduleNet`, pct: 65.4 },
+          { label: `PN9 Large-Scale (*SGDASANet)`, val: `69.36%`, delta: `+4.90 vs. uniSANet (64.46%)`, pct: 69.4 }
+        ]
+      },
+      cbct: {
+        sub: `3D U-Net Dice score (0–1) moving from AINO-filtered source CBCT to unfiltered target scans`,
+        source: `Source: Sahu et al. (2023), IEEE ISBI, Tables 4–6 (36 ex-vivo teeth). Best 3D FDA β schedules shown.`,
+        yMin: 0.4,
+        yMax: 1.0,
+        unit: ``,
+        categories: [
+          { label: `Pre-Molar (PM)`, erm: 0.574, peer: 0.846, proposed: 0.885 },
+          { label: `1-Molar (1M)`, erm: 0.746, peer: 0.854, proposed: 0.908 },
+          { label: `2-Molar (2M)`, erm: 0.815, peer: 0.902, proposed: 0.953 }
+        ],
+        peerName: `Histogram Matched CNN`,
+        ermName: `Source-only 3D U-Net`,
+        proposedName: `Best 3D FDA CNN`,
+        stats: [
+          { label: `Pre-Molar (β = {0.05, 0.1})`, val: `0.885 ± 0.065`, delta: `+0.311 vs. Source-only (0.574)`, pct: 88.5 },
+          { label: `1-Molar (β = {0.05})`, val: `0.908 ± 0.036`, delta: `+0.162 vs. Source-only (0.746)`, pct: 90.8 },
+          { label: `2-Molar (β = {0.05, 0.1, 0.2})`, val: `0.953 ± 0.011`, delta: `+0.138 vs. Source-only (0.815)`, pct: 95.3 },
+          { label: `Target Data Required`, val: `5 scans / src`, delta: `Unlabeled amplitude only`, pct: 100, compare: true }
+        ]
+      }
+    };
+
+    function createSvgEl(tag, attrs) {
+      const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+      for (const key in attrs) {
+        el.setAttribute(key, attrs[key]);
+      }
+      return el;
+    }
+
+    function selectBenchmark(key) {
+      const btns = {
+        seg: document.getElementById('btn-bench-seg'),
+        nodule: document.getElementById('btn-bench-nodule'),
+        cbct: document.getElementById('btn-bench-cbct')
+      };
+      for (const k in btns) {
+        if (btns[k]) btns[k].classList.toggle('active', k === key);
+      }
+
+      const data = BENCHMARKS[key];
+      if (!data) return;
+
+      const subEl = document.getElementById('collapse-chart-sub');
+      const srcEl = document.getElementById('collapse-source');
+      if (subEl) subEl.textContent = data.sub;
+      if (srcEl) srcEl.textContent = data.source;
+
+      renderCollapseChart(data);
+      renderCollapseStats(data.stats);
+    }
+
+    function renderCollapseStats(stats) {
+      const wrap = document.getElementById('collapse-stats');
+      if (!wrap) return;
+      wrap.innerHTML = '';
+      stats.forEach((s) => {
+        const div = document.createElement('div');
+        div.className = 'stat';
+        const deltaClass = s.compare ? 'stat-delta compare' : 'stat-delta';
+        const barClass = s.compare ? 'stat-bar compare' : 'stat-bar';
+        div.innerHTML = `
+          <p class="stat-label">${s.label}</p>
+          <p class="stat-value">${s.val}</p>
+          <p class="${deltaClass}">${s.delta}</p>
+          <div class="${barClass}"><span style="width: ${s.pct}%;"></span></div>
+        `;
+        wrap.appendChild(div);
+      });
+    }
+
+    function renderCollapseChart(data) {
+      const svg = document.getElementById('collapse-svg');
+      if (!svg) return;
+      svg.innerHTML = '';
+
+      const W = 920;
+      const H = 330;
+      const m = { top: 34, right: 160, bottom: 44, left: 52 };
+      const plotW = W - m.left - m.right;
+      const plotH = H - m.top - m.bottom;
+
+      const yScale = (v) => m.top + plotH - ((v - data.yMin) / (data.yMax - data.yMin)) * plotH;
+      const cats = data.categories;
+      const stepX = plotW / cats.length;
+
+      // Gridlines (4 intervals)
+      const ticks = 4;
+      for (let i = 0; i <= ticks; i++) {
+        const val = data.yMin + ((data.yMax - data.yMin) * i) / ticks;
+        const y = yScale(val);
+        svg.appendChild(createSvgEl('line', {
+          x1: m.left, y1: y, x2: W - m.right, y2: y,
+          class: i === 0 ? 'baseline' : 'gridline'
+        }));
+        const labelStr = data.yMax <= 1.0 ? val.toFixed(2) : Math.round(val) + data.unit;
+        const txt = createSvgEl('text', {
+          x: m.left - 10, y: y + 4,
+          'text-anchor': 'end',
+          class: 'axis-tick'
+        });
+        txt.textContent = labelStr;
+        svg.appendChild(txt);
+      }
+
+      // Draw slope/grouped bars cleanly: ERM (blue), Peer (gray context), Proposed (orange story)
+      const barW = Math.min(26, stepX * 0.22);
+      const gap = 6;
+
+      cats.forEach((c, idx) => {
+        const cx = m.left + stepX * idx + stepX / 2;
+
+        // Upper bound tick if present
+        if (typeof c.upper === 'number') {
+          const yu = yScale(c.upper);
+          svg.appendChild(createSvgEl('line', {
+            x1: cx - barW * 1.8, y1: yu, x2: cx + barW * 1.8, y2: yu,
+            stroke: PALETTE.ink, 'stroke-width': 1, 'stroke-dasharray': '3 2'
+          }));
+          if (idx === cats.length - 1) {
+            const ut = createSvgEl('text', {
+              x: cx + barW * 1.9 + 6, y: yu + 3,
+              class: 'anno-text'
+            });
+            ut.textContent = `Upper bound (${c.upper})`;
+            svg.appendChild(ut);
+          }
+        }
+
+        // ERM bar (comparison blue)
+        const yErm = yScale(c.erm);
+        const hErm = yScale(data.yMin) - yErm;
+        svg.appendChild(createSvgEl('rect', {
+          x: cx - barW * 1.5 - gap, y: yErm, width: barW, height: Math.max(2, hErm),
+          fill: PALETTE.compare
+        }));
+
+        // Peer bar (gray context)
+        const yPeer = yScale(c.peer);
+        const hPeer = yScale(data.yMin) - yPeer;
+        svg.appendChild(createSvgEl('rect', {
+          x: cx - barW * 0.5, y: yPeer, width: barW, height: Math.max(2, hPeer),
+          fill: PALETTE.context
+        }));
+
+        // Proposed bar (story orange)
+        const yProp = yScale(c.proposed);
+        const hProp = yScale(data.yMin) - yProp;
+        svg.appendChild(createSvgEl('rect', {
+          x: cx + barW * 0.5 + gap, y: yProp, width: barW, height: Math.max(2, hProp),
+          fill: PALETTE.story
+        }));
+
+        // Direct numeric labels above ERM & Proposed
+        const ermValTxt = createSvgEl('text', {
+          x: cx - barW - gap, y: yErm - 6,
+          'text-anchor': 'middle',
+          class: 'label-compare'
+        });
+        ermValTxt.textContent = data.yMax <= 1.0 ? c.erm.toFixed(3) : c.erm.toFixed(1);
+        svg.appendChild(ermValTxt);
+
+        const propValTxt = createSvgEl('text', {
+          x: cx + barW + gap, y: yProp - 6,
+          'text-anchor': 'middle',
+          class: 'label-story'
+        });
+        propValTxt.textContent = data.yMax <= 1.0 ? c.proposed.toFixed(3) : c.proposed.toFixed(1);
+        svg.appendChild(propValTxt);
+
+        // X-axis category label
+        const xTxt = createSvgEl('text', {
+          x: cx, y: H - 16,
+          'text-anchor': 'middle',
+          class: 'axis-tick'
+        });
+        xTxt.textContent = c.label;
+        svg.appendChild(xTxt);
+      });
+
+      // Direct right-edge series labels (newsroom style, no boxed legend)
+      const last = cats[cats.length - 1];
+      const legendX = W - m.right + 18;
+      const entries = [
+        { name: data.proposedName, val: last.proposed, cls: 'label-story', color: PALETTE.story, yOffset: -12 },
+        { name: data.peerName, val: last.peer, cls: 'label-context', color: PALETTE.context, yOffset: 6 },
+        { name: data.ermName, val: last.erm, cls: 'label-compare', color: PALETTE.compare, yOffset: 24 }
+      ];
+      entries.forEach((e, i) => {
+        const ly = m.top + 36 + i * 24;
+        svg.appendChild(createSvgEl('rect', {
+          x: legendX, y: ly - 9, width: 10, height: 10, fill: e.color
+        }));
+        const lt = createSvgEl('text', {
+          x: legendX + 16, y: ly,
+          class: e.cls
+        });
+        lt.textContent = e.name;
+        svg.appendChild(lt);
+      });
+    }
+
+    /* =========================================================================
+       SECTION 2: LIVE GIN + IPA CAUSAL INTERVENTION SIMULATOR
+       ========================================================================= */
+    const GIN_DEPTH_DICE = {
+      '2': { dice: `84.26`, desc: `2-layer GIN provides mild non-linear contrast shifts; deeper domain gaps remain harder to span.` },
+      '4': { dice: `86.04`, desc: `4-layer GIN (proposed) balances rich multi-domain appearance diversity with intact anatomical structure.` },
+      '8': { dice: `85.66`, desc: `8-layer GIN introduces stronger local edge distortions, slightly dipping from the 4-layer peak.` },
+      '16': { dice: `79.17`, desc: `16-layer GIN over-aggressively scrambles texture, hurting boundary fidelity (−6.87 vs. 4-layer).` }
+    };
+
+    let ipaActive = true;
+    let ginSeed = 1337;
+
+    function mulberry32(a) {
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function buildSourcePhantom(size) {
+      const img = new Float32Array(size * size);
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const nx = (x / size) * 2 - 1;
+          const ny = (y / size) * 2 - 1;
+          let val = 0.08; // dark scan air
+
+          // Abdominal body oval
+          const bodyDist = (nx * nx) / 0.72 + (ny * ny) / 0.56;
+          if (bodyDist < 1.0) {
+            val = 0.34 + 0.03 * Math.sin(nx * 12) * Math.cos(ny * 12);
+          }
+
+          // Spine / vertebra (bright bone)
+          const spineDist = ((nx - 0.0) * (nx - 0.0)) / 0.012 + ((ny - 0.42) * (ny - 0.42)) / 0.015;
+          if (spineDist < 1.0) val = 0.92;
+
+          // Liver (left side of axial CT, bright soft tissue)
+          const liverDist = ((nx + 0.32) * (nx + 0.32)) / 0.14 + ((ny + 0.12) * (ny + 0.12)) / 0.11;
+          if (liverDist < 1.0) val = 0.68;
+
+          // Spleen (right side)
+          const spleenDist = ((nx - 0.44) * (nx - 0.44)) / 0.045 + ((ny - 0.08) * (ny - 0.08)) / 0.065;
+          if (spleenDist < 1.0) val = 0.61;
+
+          // Left & Right Kidneys
+          const lkDist = ((nx + 0.25) * (nx + 0.25)) / 0.024 + ((ny - 0.22) * (ny - 0.22)) / 0.028;
+          const rkDist = ((nx - 0.25) * (nx - 0.25)) / 0.024 + ((ny - 0.22) * (ny - 0.22)) / 0.028;
+          if (lkDist < 1.0 || rkDist < 1.0) val = 0.76;
+
+          // Spurious background "scanner marker / metal token" in corner
+          const markerDist = (nx - 0.64) * (nx - 0.64) + (ny + 0.54) * (ny + 0.54);
+          if (markerDist < 0.0045) val = 0.96;
+
+          img[y * size + x] = val;
+        }
+      }
+      return img;
+    }
+
+    // Apply L-layer 2-channel random conv + LeakyReLU + Frobenius norm
+    function runGinPass(src, size, layers, seedVal) {
+      const rand = mulberry32(seedVal);
+      const gauss = () => {
+        const u1 = Math.max(1e-6, rand());
+        const u2 = rand();
+        return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+      };
+
+      // Represent 2 channels per pixel
+      let c0 = new Float32Array(src);
+      let c1 = new Float32Array(src);
+
+      for (let l = 0; l < layers; l++) {
+        const next0 = new Float32Array(size * size);
+        const next1 = new Float32Array(size * size);
+        // 3x3 kernels for 2->2 channels (simplified spatial kernel + channel mix for fast live Canvas)
+        const k00 = Array.from({ length: 9 }, gauss);
+        const k01 = Array.from({ length: 9 }, gauss);
+        const k10 = Array.from({ length: 9 }, gauss);
+        const k11 = Array.from({ length: 9 }, gauss);
+        const isLast = l === layers - 1;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            let s0 = 0;
+            let s1 = 0;
+            let idx = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              const yy = Math.min(size - 1, Math.max(0, y + dy));
+              for (let dx = -1; dx <= 1; dx++) {
+                const xx = Math.min(size - 1, Math.max(0, x + dx));
+                const p = yy * size + xx;
+                s0 += c0[p] * k00[idx] + c1[p] * k01[idx];
+                s1 += c0[p] * k10[idx] + c1[p] * k11[idx];
+                idx++;
+              }
+            }
+            if (!isLast) {
+              // Leaky ReLU (negative slope 0.2)
+              next0[y * size + x] = s0 >= 0 ? s0 : 0.2 * s0;
+              next1[y * size + x] = s1 >= 0 ? s1 : 0.2 * s1;
+            } else {
+              next0[y * size + x] = (s0 + s1) * 0.5;
+            }
+          }
+        }
+        c0 = next0;
+        c1 = next1;
+      }
+
+      // Normalize network output to match source Frobenius norm
+      let srcNorm = 0;
+      let netNorm = 0;
+      for (let i = 0; i < src.length; i++) {
+        srcNorm += src[i] * src[i];
+        netNorm += c0[i] * c0[i];
+      }
+      srcNorm = Math.sqrt(srcNorm) || 1;
+      netNorm = Math.sqrt(netNorm) || 1;
+      const scale = srcNorm / netNorm;
+      for (let i = 0; i < c0.length; i++) {
+        c0[i] = c0[i] * scale;
+      }
+      return c0;
+    }
+
+    function buildBsplineField(size, seedVal) {
+      const rand = mulberry32(seedVal + 911);
+      // 5x5 control lattice (1/4 spacing across image)
+      const grid = [];
+      for (let gy = 0; gy < 5; gy++) {
+        const row = [];
+        for (let gx = 0; gx < 5; gx++) {
+          row.push(rand());
+        }
+        grid.push(row);
+      }
+      const field = new Float32Array(size * size);
+      for (let y = 0; y < size; y++) {
+        const fy = (y / (size - 1)) * 4;
+        const iy = Math.min(3, Math.floor(fy));
+        const ty = fy - iy;
+        const sy = ty * ty * (3 - 2 * ty);
+        for (let x = 0; x < size; x++) {
+          const fx = (x / (size - 1)) * 4;
+          const ix = Math.min(3, Math.floor(fx));
+          const tx = fx - ix;
+          const sx = tx * tx * (3 - 2 * tx);
+          const v00 = grid[iy][ix];
+          const v10 = grid[iy][ix + 1];
+          const v01 = grid[iy + 1][ix];
+          const v11 = grid[iy + 1][ix + 1];
+          const top = v00 + sx * (v10 - v00);
+          const bot = v01 + sx * (v11 - v01);
+          field[y * size + x] = top + sy * (bot - top);
+        }
+      }
+      return field;
+    }
+
+    function drawArrayToCanvas(canvas, arr, size) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const imgData = ctx.createImageData(size, size);
+      // Map [min, max] gracefully to [0, 255]
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i] < minV) minV = arr[i];
+        if (arr[i] > maxV) maxV = arr[i];
+      }
+      const span = maxV - minV || 1;
+      for (let i = 0; i < arr.length; i++) {
+        const v = Math.max(0, Math.min(255, Math.round(((arr[i] - minV) / span) * 255)));
+        const p = i * 4;
+        imgData.data[p] = v;
+        imgData.data[p + 1] = v;
+        imgData.data[p + 2] = v;
+        imgData.data[p + 3] = 255;
+      }
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const offCtx = off.getContext('2d');
+      if (offCtx) {
+        offCtx.putImageData(imgData, 0, 0);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
+      }
+    }
+
+    const PHANTOM_SIZE = 128;
+    const SOURCE_PHANTOM = buildSourcePhantom(PHANTOM_SIZE);
+
+    function setIpaMode(isOn) {
+      ipaActive = isOn;
+      const onBtn = document.getElementById('btn-ipa-on');
+      const offBtn = document.getElementById('btn-ipa-off');
+      if (onBtn) onBtn.classList.toggle('active', isOn);
+      if (offBtn) offBtn.classList.toggle('active', !isOn);
+      updateCausalSim();
+    }
+
+    function resampleGinWeights() {
+      ginSeed = (ginSeed * 1664525 + 1013904223) >>> 0;
+      updateCausalSim();
+    }
+
+    function updateCausalSim() {
+      const sel = document.getElementById('select-gin-layers');
+      const slider = document.getElementById('slider-alpha');
+      if (!sel || !slider) return;
+
+      const layers = parseInt(sel.value, 10) || 4;
+      const alpha = parseFloat(slider.value);
+
+      const diceInfo = GIN_DEPTH_DICE[String(layers)] || GIN_DEPTH_DICE['4'];
+      const rDice = document.getElementById('readout-gin-dice');
+      const rAlpha = document.getElementById('readout-alpha');
+      const rIpa = document.getElementById('readout-ipa-mode');
+      const augLbl = document.getElementById('aug-canvas-label');
+      const warnEl = document.getElementById('alpha-warning');
+      const readoutEl = document.getElementById('causal-readout');
+
+      if (rDice) rDice.textContent = `Abdominal Dice: ${diceInfo.dice}`;
+      if (rAlpha) rAlpha.textContent = `α = ${alpha.toFixed(2)}`;
+      if (rIpa) rIpa.textContent = ipaActive ? `GIN + IPA active` : `GIN only`;
+      if (augLbl) augLbl.textContent = ipaActive ? `2. GIN (${layers} layers) + IPA Output` : `2. GIN (${layers} layers) Output`;
+
+      if (warnEl) {
+        warnEl.style.color = alpha >= 0.95 ? PALETTE.tertiary : PALETTE.muted;
+        warnEl.textContent = alpha >= 0.95
+          ? `Warning: At α = 1.00 (no original image interpolation), Table IV shows Dice collapses to 5.41.`
+          : `At α = 1.00 (no interpolation), Ouyang et al. observe total collapse to 5.41 Dice.`;
+      }
+
+      // Draw Source Phantom
+      const srcCanvas = document.getElementById('canvas-source');
+      drawArrayToCanvas(srcCanvas, SOURCE_PHANTOM, PHANTOM_SIZE);
+
+      // Compute two GIN passes and blend with alpha
+      const net1 = runGinPass(SOURCE_PHANTOM, PHANTOM_SIZE, layers, ginSeed);
+      const net2 = runGinPass(SOURCE_PHANTOM, PHANTOM_SIZE, layers, ginSeed + 4099);
+
+      const gin1 = new Float32Array(PHANTOM_SIZE * PHANTOM_SIZE);
+      const gin2 = new Float32Array(PHANTOM_SIZE * PHANTOM_SIZE);
+      for (let i = 0; i < gin1.length; i++) {
+        gin1[i] = alpha * net1[i] + (1 - alpha) * SOURCE_PHANTOM[i];
+        gin2[i] = alpha * net2[i] + (1 - alpha) * SOURCE_PHANTOM[i];
+      }
+
+      let finalArr = gin1;
+      if (ipaActive) {
+        const bField = buildBsplineField(PHANTOM_SIZE, ginSeed);
+        finalArr = new Float32Array(PHANTOM_SIZE * PHANTOM_SIZE);
+        for (let i = 0; i < finalArr.length; i++) {
+          finalArr[i] = gin1[i] * bField[i] + gin2[i] * (1 - bField[i]);
+        }
+      }
+
+      const augCanvas = document.getElementById('canvas-aug');
+      drawArrayToCanvas(augCanvas, finalArr, PHANTOM_SIZE);
+
+      if (readoutEl) {
+        const ipaText = ipaActive
+          ? `IPA blends two independent GIN textures along a low-frequency B-spline map so the background marker and organs shift independently.`
+          : `Without IPA, foreground and background remain coupled by a single global appearance transformation.`;
+        readoutEl.innerHTML = `<strong>${layers}-layer GIN${ipaActive ? ' + IPA' : ''}:</strong> ${diceInfo.desc} ${ipaText}`;
+      }
+
+      renderGinAblationMini(layers);
+    }
+
+    function renderGinAblationMini(activeLayers) {
+      const svg = document.getElementById('gin-ablation-svg');
+      if (!svg) return;
+      svg.innerHTML = '';
+
+      const pts = [
+        { l: 2, d: 84.26 },
+        { l: 4, d: 86.04 },
+        { l: 8, d: 85.66 },
+        { l: 16, d: 79.17 }
+      ];
+      const W = 380;
+      const H = 175;
+      const m = { top: 28, right: 24, bottom: 30, left: 42 };
+      const plotW = W - m.left - m.right;
+      const plotH = H - m.top - m.bottom;
+
+      const xPos = (i) => m.left + (i / (pts.length - 1)) * plotW;
+      const yPos = (v) => m.top + plotH - ((v - 76) / (88 - 76)) * plotH;
+
+      [76, 80, 84, 88].forEach((val, idx) => {
+        const y = yPos(val);
+        svg.appendChild(createSvgEl('line', {
+          x1: m.left, y1: y, x2: W - m.right, y2: y,
+          class: idx === 0 ? 'baseline' : 'gridline'
+        }));
+        const t = createSvgEl('text', { x: m.left - 8, y: y + 3, 'text-anchor': 'end', class: 'axis-tick' });
+        t.textContent = val;
+        svg.appendChild(t);
+      });
+
+      const titleTxt = createSvgEl('text', { x: m.left, y: 14, class: 'label-context' });
+      titleTxt.textContent = `Table III: GIN Depth vs. Abdominal CT→MRI Dice`;
+      svg.appendChild(titleTxt);
+
+      const dStr = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xPos(i)} ${yPos(p.d)}`).join(' ');
+      svg.appendChild(createSvgEl('path', { d: dStr, class: 'series-story' }));
+
+      pts.forEach((p, i) => {
+        const cx = xPos(i);
+        const cy = yPos(p.d);
+        const isAct = p.l === activeLayers;
+        svg.appendChild(createSvgEl('circle', {
+          cx, cy, r: isAct ? 6 : 3.5,
+          fill: isAct ? PALETTE.story : PALETTE.bg,
+          stroke: PALETTE.story, 'stroke-width': 2
+        }));
+        const lbl = createSvgEl('text', {
+          x: cx, y: cy - 10, 'text-anchor': 'middle',
+          class: isAct ? 'label-story' : 'label-context'
+        });
+        lbl.textContent = p.d.toFixed(2);
+        svg.appendChild(lbl);
+
+        const xl = createSvgEl('text', {
+          x: cx, y: H - 8, 'text-anchor': 'middle', class: 'axis-tick'
+        });
+        xl.textContent = `${p.l}L`;
+        svg.appendChild(xl);
+      });
+    }
+
+    /* =========================================================================
+       SECTION 3A: 3D FOURIER DOMAIN ADAPTATION (SAHU 2023)
+       ========================================================================= */
+    const FDA_SCHEDULES = {
+      b05: {
+        name: `β = {0.05}`,
+        values: [0.871, 0.908, 0.885],
+        caption: `<strong>β = {0.05}:</strong> Swapping only the lowest 5% spatial frequencies achieves peak 1-Molar Dice (0.908 ± 0.036) and strong Pre-Molar gain (0.871 ± 0.084).`
+      },
+      b051: {
+        name: `β = {0.05, 0.1}`,
+        values: [0.885, 0.863, 0.942],
+        caption: `<strong>β = {0.05, 0.1}:</strong> Best balance for Pre-Molar teeth (0.885 ± 0.065 vs. 0.574 source-only), lifting 2-Molar to 0.942 ± 0.007.`
+      },
+      b0512: {
+        name: `β = {0.05, 0.1, 0.2}`,
+        values: [0.841, 0.882, 0.953],
+        caption: `<strong>β = {0.05, 0.1, 0.2}:</strong> Yields the highest 2-Molar score (0.953 ± 0.011), but overly mutates Pre-Molar appearances (dropping to 0.841 ± 0.063).`
+      }
+    };
+
+    function selectFdaSchedule(key) {
+      ['b05', 'b051', 'b0512'].forEach((k) => {
+        const b = document.getElementById(`btn-fda-${k}`);
+        if (b) b.classList.toggle('active', k === key);
+      });
+      const sched = FDA_SCHEDULES[key];
+      if (!sched) return;
+      const cap = document.getElementById('fda-caption');
+      if (cap) cap.innerHTML = sched.caption;
+      renderFdaChart(sched);
+    }
+
+    function renderFdaChart(sched) {
+      const svg = document.getElementById('fda-svg');
+      if (!svg) return;
+      svg.innerHTML = '';
+
+      const W = 460;
+      const H = 250;
+      const m = { top: 28, right: 20, bottom: 38, left: 48 };
+      const plotW = W - m.left - m.right;
+      const plotH = H - m.top - m.bottom;
+
+      const yMin = 0.4;
+      const yMax = 1.0;
+      const yScale = (v) => m.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+      [0.4, 0.6, 0.8, 1.0].forEach((val, idx) => {
+        const y = yScale(val);
+        svg.appendChild(createSvgEl('line', {
+          x1: m.left, y1: y, x2: W - m.right, y2: y,
+          class: idx === 0 ? 'baseline' : 'gridline'
+        }));
+        const t = createSvgEl('text', { x: m.left - 8, y: y + 3, 'text-anchor': 'end', class: 'axis-tick' });
+        t.textContent = val.toFixed(1);
+        svg.appendChild(t);
+      });
+
+      const teeth = [
+        { label: `Pre-Molar`, src: 0.574, hist: 0.846, fda: sched.values[0] },
+        { label: `1-Molar`, src: 0.746, hist: 0.854, fda: sched.values[1] },
+        { label: `2-Molar`, src: 0.815, hist: 0.902, fda: sched.values[2] }
+      ];
+
+      const step = plotW / teeth.length;
+      const bw = 24;
+      const gap = 6;
+
+      teeth.forEach((t, i) => {
+        const cx = m.left + step * i + step / 2;
+        const y0 = yScale(yMin);
+
+        // Source-only (blue)
+        const ys = yScale(t.src);
+        svg.appendChild(createSvgEl('rect', { x: cx - bw * 1.5 - gap, y: ys, width: bw, height: y0 - ys, fill: PALETTE.compare }));
+        const ts = createSvgEl('text', { x: cx - bw - gap, y: ys - 5, 'text-anchor': 'middle', class: 'label-compare' });
+        ts.textContent = t.src.toFixed(3);
+        svg.appendChild(ts);
+
+        // Hist match (context gray)
+        const yh = yScale(t.hist);
+        svg.appendChild(createSvgEl('rect', { x: cx - bw * 0.5, y: yh, width: bw, height: y0 - yh, fill: PALETTE.context }));
+
+        // FDA (story orange)
+        const yf = yScale(t.fda);
+        svg.appendChild(createSvgEl('rect', { x: cx + bw * 0.5 + gap, y: yf, width: bw, height: y0 - yf, fill: PALETTE.story }));
+        const tf = createSvgEl('text', { x: cx + bw + gap, y: yf - 5, 'text-anchor': 'middle', class: 'label-story' });
+        tf.textContent = t.fda.toFixed(3);
+        svg.appendChild(tf);
+
+        const xl = createSvgEl('text', { x: cx, y: H - 14, 'text-anchor': 'middle', class: 'axis-tick' });
+        xl.textContent = t.label;
+        svg.appendChild(xl);
+      });
+
+      // Top inline legend
+      const items = [
+        { lbl: `Source-only`, c: PALETTE.compare, x: m.left },
+        { lbl: `Hist. Matched`, c: PALETTE.context, x: m.left + 115 },
+        { lbl: `3D FDA (${sched.name})`, c: PALETTE.story, x: m.left + 235 }
+      ];
+      items.forEach((it) => {
+        svg.appendChild(createSvgEl('rect', { x: it.x, y: 6, width: 9, height: 9, fill: it.c }));
+        const tx = createSvgEl('text', { x: it.x + 13, y: 14, class: 'axis-tick' });
+        tx.textContent = it.lbl;
+        svg.appendChild(tx);
+      });
+    }
+
+    /* =========================================================================
+       SECTION 3B: DOSE-INVARIANT FEATURE SELECTION (CARVALHO 2023)
+       ========================================================================= */
+    const DOSE_EXPS = {
+      1: {
+        d1: [1 / 3, 1 / 3, 1 / 3],
+        d2: [1 / 3, 1 / 3, 1 / 3],
+        gain: `+6% F1 (closest to in-distribution)`,
+        caption: `<strong>Exp 1 (Uniform Unseen Dose Shift):</strong> Both training doses have balanced fibrosis labels (1/3 each). ePA and KS recover ≥6% F1 over baseline, approaching the in-distribution ceiling.`
+      },
+      2: {
+        d1: [1 / 6, 1 / 3, 1 / 2],
+        d2: [1 / 2, 1 / 3, 1 / 6],
+        gain: `~5% F1 over Pearson (PC)`,
+        caption: `<strong>Exp 2 (Moderate Spurious Correlation):</strong> Higher fibrosis severity is biased toward dose d, while dose d' skews healthy. KS and ePA outperform Pearson correlation by ~5% F1.`
+      },
+      3: {
+        d1: [0, 1 / 3, 2 / 3],
+        d2: [2 / 3, 1 / 3, 0],
+        gain: `+15% F1 over baseline`,
+        caption: `<strong>Exp 3 (Strong Spurious Correlation):</strong> Dose d has 0% healthy (Y=0) and 67% advanced fibrosis (Y=2); dose d' reverses it. KS and ePA boost unseen-dose F1 by +15% over baseline and ~5% over Pearson correlation, with &lt;2% in-distribution drop.`
+      }
+    };
+
+    function selectDoseExp(expId) {
+      [1, 2, 3].forEach((id) => {
+        const b = document.getElementById(`btn-dose-exp${id}`);
+        if (b) b.classList.toggle('active', id === expId);
+      });
+      const exp = DOSE_EXPS[expId];
+      if (!exp) return;
+      const cap = document.getElementById('dose-caption');
+      if (cap) cap.innerHTML = exp.caption;
+      renderDoseChart(exp);
+    }
+
+    function renderDoseChart(exp) {
+      const svg = document.getElementById('dose-svg');
+      if (!svg) return;
+      svg.innerHTML = '';
+
+      const W = 460;
+      const H = 250;
+      const m = { top: 30, right: 20, bottom: 38, left: 48 };
+      const plotW = W - m.left - m.right;
+      const plotH = H - m.top - m.bottom;
+
+      const yScale = (v) => m.top + plotH - v * plotH;
+
+      [0, 0.25, 0.5, 0.75, 1.0].forEach((val, idx) => {
+        const y = yScale(val);
+        svg.appendChild(createSvgEl('line', {
+          x1: m.left, y1: y, x2: W - m.right, y2: y,
+          class: idx === 0 ? 'baseline' : 'gridline'
+        }));
+        const t = createSvgEl('text', { x: m.left - 8, y: y + 3, 'text-anchor': 'end', class: 'axis-tick' });
+        t.textContent = `${Math.round(val * 100)}%`;
+        svg.appendChild(t);
+      });
+
+      const stages = [`Y=0 (Absent)`, `Y=1 (Mild)`, `Y=2 (Advanced)`];
+      const step = plotW / stages.length;
+      const bw = 28;
+      const gap = 8;
+
+      stages.forEach((lbl, i) => {
+        const cx = m.left + step * i + step / 2;
+        const y0 = yScale(0);
+
+        const v1 = exp.d1[i];
+        const y1 = yScale(v1);
+        svg.appendChild(createSvgEl('rect', { x: cx - bw - gap / 2, y: y1, width: bw, height: Math.max(2, y0 - y1), fill: PALETTE.story }));
+        const t1 = createSvgEl('text', { x: cx - bw / 2 - gap / 2, y: y1 - 5, 'text-anchor': 'middle', class: 'label-story' });
+        t1.textContent = `${Math.round(v1 * 100)}%`;
+        svg.appendChild(t1);
+
+        const v2 = exp.d2[i];
+        const y2 = yScale(v2);
+        svg.appendChild(createSvgEl('rect', { x: cx + gap / 2, y: y2, width: bw, height: Math.max(2, y0 - y2), fill: PALETTE.compare }));
+        const t2 = createSvgEl('text', { x: cx + bw / 2 + gap / 2, y: y2 - 5, 'text-anchor': 'middle', class: 'label-compare' });
+        t2.textContent = `${Math.round(v2 * 100)}%`;
+        svg.appendChild(t2);
+
+        const xl = createSvgEl('text', { x: cx, y: H - 14, 'text-anchor': 'middle', class: 'axis-tick' });
+        xl.textContent = lbl;
+        svg.appendChild(xl);
+      });
+
+      svg.appendChild(createSvgEl('rect', { x: m.left, y: 6, width: 9, height: 9, fill: PALETTE.story }));
+      const l1 = createSvgEl('text', { x: m.left + 13, y: 14, class: 'axis-tick' });
+      l1.textContent = `Train Dose d`;
+      svg.appendChild(l1);
+
+      svg.appendChild(createSvgEl('rect', { x: m.left + 110, y: 6, width: 9, height: 9, fill: PALETTE.compare }));
+      const l2 = createSvgEl('text', { x: m.left + 123, y: 14, class: 'axis-tick' });
+      l2.textContent = `Train Dose d'`;
+      svg.appendChild(l2);
+
+      const gTxt = createSvgEl('text', { x: W - m.right, y: 14, 'text-anchor': 'end', class: 'label-story' });
+      gTxt.textContent = exp.gain;
+      svg.appendChild(gTxt);
+    }
+
+    /* =========================================================================
+       SECTION 4A: SGDA ABLATIONS (XU 2024)
+       ========================================================================= */
+    const SGDA_ABLATIONS = {
+      dir: {
+        bars: [
+          { label: `Axial (A)`, val: 62.12, story: false },
+          { label: `Coronal (C)`, val: 61.67, story: false },
+          { label: `Sagittal (S)`, val: 62.83, story: false },
+          { label: `ACS w/o CA`, val: 64.07, story: false },
+          { label: `ACS + CA (Ours)`, val: 65.39, story: true }
+        ],
+        caption: `<strong>Three-way fusion matters:</strong> Single-axis grouping reaches 61.67–62.83% FROC; combining all three axes without cross-attention hits 64.07%; full ACS + Three-Way Cross Attention reaches 65.39% (39.82M params, +4.78% over uniNoduleNet).`
+      },
+      groups: {
+        bars: [
+          { label: `G = 1 (3D DA)`, val: 64.80, story: false },
+          { label: `G = 4 (Proposed)`, val: 65.39, story: true },
+          { label: `G = 8 (Too thin)`, val: 62.13, story: false }
+        ],
+        caption: `<strong>Slice grouping sweet spot (G = 4):</strong> G = 1 collapses to standard 3D Domain Attention (64.80%). Over-splitting to G = 8 degrades large-nodule context (62.13%).`
+      },
+      adapters: {
+        bars: [
+          { label: `N = 1 (Shared)`, val: 63.51, story: false },
+          { label: `N = 3 (Proposed)`, val: 65.39, story: true },
+          { label: `N = 5 (Over-split)`, val: 64.10, story: false }
+        ],
+        caption: `<strong>Adapter bank size (N = 3):</strong> Adapter count is data-driven rather than tied to hospital count; 3 adapters optimize the subspace span across LUNA16, Tianchi, and Russia.`
+      },
+      loc: {
+        bars: [
+          { label: `Bottom (Enc 1–4)`, val: 64.05, story: false },
+          { label: `Middle (Enc 5–10)`, val: 62.94, story: false },
+          { label: `Top (Decoder)`, val: 63.26, story: false },
+          { label: `All Blocks (Ours)`, val: 65.39, story: true }
+        ],
+        caption: `<strong>Plug-in placement:</strong> Inserting SGDA into every residual block of the NoduleNet encoder and decoder outperforms partial placement (65.39% vs. 62.94–64.05%).`
+      }
+    };
+
+    function selectSgdaAblation(key) {
+      ['dir', 'groups', 'adapters', 'loc'].forEach((k) => {
+        const b = document.getElementById(`btn-sgda-${k}`);
+        if (b) b.classList.toggle('active', k === key);
+      });
+      const cfg = SGDA_ABLATIONS[key];
+      if (!cfg) return;
+      const cap = document.getElementById('sgda-caption');
+      if (cap) cap.innerHTML = cfg.caption;
+      renderSgdaChart(cfg.bars);
+    }
+
+    function renderSgdaChart(bars) {
+      const svg = document.getElementById('sgda-svg');
+      if (!svg) return;
+      svg.innerHTML = '';
+
+      const W = 460;
+      const H = 245;
+      const m = { top: 24, right: 20, bottom: 38, left: 48 };
+      const plotW = W - m.left - m.right;
+      const plotH = H - m.top - m.bottom;
+
+      const yMin = 58;
+      const yMax = 67;
+      const yScale = (v) => m.top + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+      [58, 60, 62, 64, 66].forEach((val, idx) => {
+        const y = yScale(val);
+        svg.appendChild(createSvgEl('line', {
+          x1: m.left, y1: y, x2: W - m.right, y2: y,
+          class: idx === 0 ? 'baseline' : 'gridline'
+        }));
+        const t = createSvgEl('text', { x: m.left - 8, y: y + 3, 'text-anchor': 'end', class: 'axis-tick' });
+        t.textContent = `${val}%`;
+        svg.appendChild(t);
+      });
+
+      const step = plotW / bars.length;
+      const bw = Math.min(44, step * 0.56);
+      const y0 = yScale(yMin);
+
+      bars.forEach((b, i) => {
+        const cx = m.left + step * i + step / 2;
+        const yb = yScale(b.val);
+        svg.appendChild(createSvgEl('rect', {
+          x: cx - bw / 2, y: yb, width: bw, height: Math.max(2, y0 - yb),
+          fill: b.story ? PALETTE.story : PALETTE.context
+        }));
+        const vt = createSvgEl('text', {
+          x: cx, y: yb - 6, 'text-anchor': 'middle',
+          class: b.story ? 'label-story' : 'label-context'
+        });
+        vt.textContent = `${b.val.toFixed(2)}%`;
+        svg.appendChild(vt);
+
+        const xl = createSvgEl('text', {
+          x: cx, y: H - 14, 'text-anchor': 'middle', class: 'axis-tick'
+        });
+        xl.textContent = b.label;
+        svg.appendChild(xl);
+      });
+    }
+
+    /* =========================================================================
+       SECTION 4B: MESA CDF_DIFF SCHEMATIC (ZHANG 2024)
+       ========================================================================= */
+    const MESA_MODES = {
+      diff: {
+        caption: `<strong>Why CDF<sub>diff</sub> generalizes to unseen LightSpeed VCT:</strong> Subtracting the healthy non-smoking scanner baseline (CDF<sub>scanner</sub>) from each scan's CDF isolates true emphysema shift from scanner calibration across only 3 training scanners.`
+      },
+      scanner: {
+        caption: `<strong>Why CDF<sub>scanner</sub> alone struggles:</strong> With only 3 training scanner types (Discovery STE, Sensation 64, Definition AS), scanner-level CDFs have too little variance, causing poor generalization to unseen LightSpeed VCT.`
+      },
+      unet: {
+        caption: `<strong>Why regular U-Net fails:</strong> Without a scanner-specific prior, pixels with identical local textures in GE vs. Siemens CT are misclassified relative to the −950 HU emphysema threshold.`
+      }
+    };
+
+    function selectMesaMode(mode) {
+      ['diff', 'scanner', 'unet'].forEach((k) => {
+        const b = document.getElementById(`btn-mesa-${k}`);
+        if (b) b.classList.toggle('active', k === mode);
+      });
+      const cap = document.getElementById('mesa-caption');
+      if (cap && MESA_MODES[mode]) cap.innerHTML = MESA_MODES[mode].caption;
+      renderMesaSvg(mode);
+    }
+
+    function renderMesaSvg(mode) {
+      const svg = document.getElementById('mesa-svg');
+      if (!svg) return;
+      svg.innerHTML = '';
+
+      const W = 460;
+      const H = 245;
+      const m = { top: 26, right: 20, bottom: 38, left: 48 };
+      const plotW = W - m.left - m.right;
+      const plotH = H - m.top - m.bottom;
+
+      // X: -1024 to -700 HU
+      const xScale = (hu) => m.left + ((hu - (-1024)) / (-700 - (-1024))) * plotW;
+      const yScale = (v) => m.top + plotH - v * plotH;
+
+      [0, 0.25, 0.5, 0.75, 1.0].forEach((val, idx) => {
+        const y = yScale(val);
+        svg.appendChild(createSvgEl('line', {
+          x1: m.left, y1: y, x2: W - m.right, y2: y,
+          class: idx === 0 ? 'baseline' : 'gridline'
+        }));
+        const t = createSvgEl('text', { x: m.left - 8, y: y + 3, 'text-anchor': 'end', class: 'axis-tick' });
+        t.textContent = val.toFixed(2);
+        svg.appendChild(t);
+      });
+
+      [-1024, -950, -850, -700].forEach((hu) => {
+        const x = xScale(hu);
+        const t = createSvgEl('text', { x, y: H - 14, 'text-anchor': 'middle', class: 'axis-tick' });
+        t.textContent = `${hu} HU`;
+        svg.appendChild(t);
+      });
+
+      // -950 HU reference line
+      const x950 = xScale(-950);
+      svg.appendChild(createSvgEl('line', {
+        x1: x950, y1: m.top, x2: x950, y2: yScale(0),
+        stroke: PALETTE.ink, 'stroke-width': 1, 'stroke-dasharray': '4 3'
+      }));
+      const t950 = createSvgEl('text', { x: x950 + 5, y: m.top + 12, class: 'anno-text' });
+      t950.textContent = `−950 HU threshold`;
+      svg.appendChild(t950);
+
+      // Schematic smooth S-curves for scanner baseline vs individual scan CDF
+      const ptsScanner = [];
+      const ptsScan = [];
+      for (let i = 0; i <= 40; i++) {
+        const hu = -1024 + (i / 40) * 324;
+        const zBase = (hu + 855) / 48;
+        const cdfBase = 1 / (1 + Math.exp(-zBase));
+        const zScan = (hu + 882) / 52;
+        const cdfScan = 1 / (1 + Math.exp(-zScan));
+        ptsScanner.push([xScale(hu), yScale(cdfBase)]);
+        ptsScan.push([xScale(hu), yScale(cdfScan)]);
+      }
+
+      const pathStr = (pts) => pts.map((p, idx) => `${idx === 0 ? 'M' : 'L'} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(' ');
+
+      if (mode === 'unet') {
+        // Only visual U-Net threshold line, no CDF curves
+        const noPriorTxt = createSvgEl('text', { x: xScale(-860), y: yScale(0.48), 'text-anchor': 'middle', class: 'label-context' });
+        noPriorTxt.textContent = `No scanner CDF prior fed to decoder → scanner bias confounds −950 HU`;
+        svg.appendChild(noPriorTxt);
+        return;
+      }
+
+      // Draw scanner baseline CDF
+      svg.appendChild(createSvgEl('path', {
+        d: pathStr(ptsScanner),
+        class: mode === 'scanner' ? 'series-story' : 'series-context'
+      }));
+
+      if (mode === 'diff') {
+        // Draw individual scan CDF & shaded diff indicator
+        svg.appendChild(createSvgEl('path', {
+          d: pathStr(ptsScan),
+          class: 'series-compare'
+        }));
+
+        // Vertical arrow showing CDF_diff at -900 HU
+        const idxSample = 15; // ~ -902 HU
+        const pBase = ptsScanner[idxSample];
+        const pScan = ptsScan[idxSample];
+        svg.appendChild(createSvgEl('line', {
+          x1: pBase[0], y1: pBase[1], x2: pScan[0], y2: pScan[1],
+          stroke: PALETTE.story, 'stroke-width': 3
+        }));
+        svg.appendChild(createSvgEl('circle', { cx: pScan[0], cy: pScan[1], r: 4, fill: PALETTE.story }));
+
+        const diffLbl = createSvgEl('text', { x: pScan[0] - 8, y: pScan[1] - 10, 'text-anchor': 'end', class: 'label-story' });
+        diffLbl.textContent = `CDF_diff (512 bins) → 256-D Gate`;
+        svg.appendChild(diffLbl);
+
+        const baseLbl = createSvgEl('text', { x: xScale(-755), y: yScale(0.84), 'text-anchor': 'end', class: 'label-context' });
+        baseLbl.textContent = `CDF_scanner`;
+        svg.appendChild(baseLbl);
+      } else {
+        const scLbl = createSvgEl('text', { x: xScale(-835), y: yScale(0.55), 'text-anchor': 'start', class: 'label-story' });
+        scLbl.textContent = `Only 3 training CDF_scanner curves`;
+        svg.appendChild(scLbl);
+      }
+    }
+
+    /* =========================================================================
+       SECTION 5: COMPARATIVE SYNTHESIS MATRIX
+       ========================================================================= */
+    const MATRIX_ROWS = [
+      {
+        method: `GIN + IPA (Ouyang et al., 2023)`,
+        setting: `Cross-modality, cross-sequence & cross-site 2D seg`,
+        target: `None (1 source only)`,
+        mech: `4-layer random convnet + B-spline mixing + KL loss`,
+        gain: `+35.40 Dice (Prostate F)`,
+        tags: [`all`, `zero`]
+      },
+      {
+        method: `Dose-Invariant FS (Carvalho et al., 2023)`,
+        setting: `CT pulmonary fibrosis staging across doses`,
+        target: `2+ training doses (frozen backbone)`,
+        mech: `Label-conditioned KS / ePA ranking + MLP retrain`,
+        gain: `+6% to +15% F1 (Exp 3)`,
+        tags: [`all`, `ct`, `plug`]
+      },
+      {
+        method: `3D FDA (Sahu et al., 2023)`,
+        setting: `Dental CBCT scanner denoising filter shift`,
+        target: `5 unlabeled target volumes / source`,
+        mech: `Low-freq amplitude swap (β = 0.05–0.2) + phase keep`,
+        gain: `0.574 → 0.885 Dice (PM)`,
+        tags: [`all`, `ct`]
+      },
+      {
+        method: `SGDA (Xu et al., 2024)`,
+        setting: `Multi-center 3D lung nodule detection (4 cohorts)`,
+        target: `Multi-center pool (no test center ID)`,
+        mech: `Axial/Coronal/Sagittal SGSE banks + 3-way cross-attn`,
+        gain: `65.39% vs 60.61% FROC`,
+        tags: [`all`, `ct`, `plug`]
+      },
+      {
+        method: `UNet-DAttn (Zhang et al., 2024)`,
+        setting: `MESA Lung CT emphysema across scanners`,
+        target: `10 healthy baseline scans / scanner`,
+        mech: `512-bin CDF_diff prior gating U-Net decoder channels`,
+        gain: `OOD LightSpeed VCT fix`,
+        tags: [`all`, `ct`]
+      }
+    ];
+
+    function filterMatrix(tag) {
+      ['all', 'zero', 'ct', 'plug'].forEach((t) => {
+        const b = document.getElementById(`filter-${t}`);
+        if (b) b.classList.toggle('active', t === tag);
+      });
+      const tbody = document.getElementById('matrix-tbody');
+      if (!tbody) return;
+      tbody.innerHTML = '';
+
+      MATRIX_ROWS.filter((r) => r.tags.includes(tag)).forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td><strong>${r.method}</strong></td>
+          <td>${r.setting}</td>
+          <td><span class="tag-chip">${r.target}</span></td>
+          <td>${r.mech}</td>
+          <td class="num"><span class="tag-chip accent">${r.gain}</span></td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    /* =========================================================================
+       INITIALIZATION
+       ========================================================================= */
+    document.addEventListener('DOMContentLoaded', () => {
+      selectBenchmark('seg');
+      updateCausalSim();
+      selectFdaSchedule('b051');
+      selectDoseExp(3);
+      selectSgdaAblation('dir');
+      selectMesaMode('diff');
+      filterMatrix('all');
+    });
+  </script>
+</body>
+</html>

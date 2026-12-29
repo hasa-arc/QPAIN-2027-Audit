@@ -2,7 +2,15 @@
 
 # Auditing Quantised Renal CT Classifiers for Edge Deployment in Resource-Limited Settings: Leakage-Audited Partitioning, Calibration Transfer, Cross-ISA CPU Latency, and Saliency Drift
  
- Auditing the Clinical Readiness of AI Diagnostics in Low-Resource Settings: A Domain Shift and Edge-Deployment Study 
+![Lab HasArc](https://img.shields.io/badge/Lab-HasArc-7C3AED)
+![Kidney AI system](https://img.shields.io/badge/Kidney%20AI-system-1D4ED8)
+![KidneyEdge](https://img.shields.io/badge/KidneyEdge-offline%20triage-0F766E)
+![Gate](https://img.shields.io/badge/AuditKit-4--pillar%20gate-16A34A)
+[![License: MIT](https://img.shields.io/badge/License-MIT-EAB308)](https://opensource.org/licenses/MIT)
+![Status](https://img.shields.io/badge/status-academic%20prototype-F59E0B)
+![Offline](https://img.shields.io/badge/inference-offline%20CPU-0284C7)
+![Triage](https://img.shields.io/badge/use-triage%20aid%2C%20not%20diagnosis-DC2626)
+![Stdlib HTTP](https://img.shields.io/badge/Stdlib-HTTP-009688)
 
 The Profile
 The Deliverable: A 4-6 page IEEE double-blind conference paper.

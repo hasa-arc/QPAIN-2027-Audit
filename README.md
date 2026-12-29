@@ -12,13 +12,19 @@
 ![Triage](https://img.shields.io/badge/use-triage%20aid%2C%20not%20diagnosis-DC2626)
 ![Stdlib HTTP](https://img.shields.io/badge/Stdlib-HTTP-009688)
 
+> **Accuracy is not readiness. AuditKit tests the technology. KidneyEdge looks carefully at the CT scan and justifies the report.**
+
+KidneyEdge is an offline, CPU-only renal CT triage aid for hospitals with no GPU and no on-site radiologist. AuditKit is the readiness gate a model must survive before entering a clinical pilot: leakage-audited partitioning, calibration under compression and imaging shift, cross-ISA CPU latency, and saliency grounding against kidney masks.
+
+A model that fails a pillar does not run — including our own.
+
 The Profile
 The Deliverable: A 4-6 page IEEE double-blind conference paper.
 The Core Thesis: "State-of-the-art AI models fail when deployed on out-of-distribution data from low-resource settings; however, lightweight models offer a necessary, albeit imperfect, compromise for edge deployment."
 The Methodology: Train ResNet-50 (Heavy) on AbdomenAtlas. Test on Kaggle (Bangladesh). Train MobileNetV2 (Lightweight) on AbdomenAtlas. Test on Kaggle. Compare accuracy drop vs. latency gain.
 The Deadline: December 20, 2026.
 
-The 4-Phase Strategic Roadmap
+# The 4-Phase Strategic Roadmap
 Phase 1: The "Data Moat" (Days 1–5)
 Strategic Goal: Lock down the data pipeline so it is repeatable and error-free.
 Action: You are not writing PyTorch yet. You are doing Data Engineering.

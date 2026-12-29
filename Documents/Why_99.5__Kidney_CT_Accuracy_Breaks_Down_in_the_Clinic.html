@@ -1,0 +1,1863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="figure">
+  <title>Why 99.5% Kidney CT Accuracy Breaks Down in the Clinic</title>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Roboto+Mono:wght@100..700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* 1. Figure style tokens */
+      --background: #ffffff;
+      --surface-container-low: #f7f7f7;
+      --surface-container: #f2f2f2;
+      --surface-container-high: #ececec;
+
+      --on-surface: #121212;
+      --on-surface-variant: #5f5f5f;
+
+      --outline: #8a8a8a;
+      --outline-variant: #e3e3e3;
+
+      --primary: #121212;
+      --on-primary: #ffffff;
+      --primary-container: #e8e8e8;
+      --on-primary-container: #121212;
+      --secondary: #1f5fa8;
+      --tertiary: #b43c0b;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      --data-1: #e8590c;
+      --data-2: #2f6db5;
+      --data-3: #1b8a6b;
+      --data-4: #8e5bb5;
+      --data-context: #c4c4c4;
+
+      --font-headline: 'Schibsted Grotesk', sans-serif;
+      --font-body: 'Newsreader', serif;
+      --font-label: 'Roboto Mono', monospace;
+
+      --rounded: 0.25rem;
+      --rounded-lg: 0;
+      --rounded-full: 0.25rem;
+
+      --ink-rule: 1px solid var(--on-surface);
+      --hairline: 1px solid var(--outline-variant);
+      --grid-dash: 2 3;
+      --story-stroke: 3px;
+      --compare-stroke: 2px;
+      --context-stroke: 1.4px;
+      --bar-height: 6px;
+      --highlight-1: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-1) 15%, var(--background)) 60%);
+      --highlight-2: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-2) 15%, var(--background)) 60%);
+      --highlight-3: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-3) 14%, var(--background)) 60%);
+
+      /* 3. Shared tokens */
+      --positive: #1b8a6b;
+      --warning: #b43c0b;
+      --focus: #1f5fa8;
+
+      /* Narrative Type Scale */
+      --display-size: clamp(2.4rem, 1.4rem + 3.6vw, 4.25rem);
+      --headline-size: clamp(1.65rem, 1.2rem + 1.8vw, 2.4rem);
+      --subhead-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.4rem);
+      --body-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-2xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1080px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography helpers */
+    .kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--tertiary);
+      margin: 0 0 var(--space-sm);
+    }
+
+    h1 {
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.04;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+      max-width: 22ch;
+    }
+
+    .deck {
+      font-family: var(--font-body);
+      font-style: italic;
+      font-size: clamp(1.15rem, 1.05rem + 0.45vw, 1.35rem);
+      line-height: 1.48;
+      color: var(--on-surface-variant);
+      max-width: 62ch;
+      margin: 0 0 var(--space-lg);
+    }
+
+    .byline-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-xl);
+      padding: var(--space-sm) 0;
+      border-top: var(--ink-rule);
+      border-bottom: var(--hairline);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+
+    h2 {
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.1;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+      max-width: 30ch;
+    }
+
+    h3 {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+      margin: 0 0 var(--space-xs);
+      color: var(--on-surface);
+    }
+
+    .prose {
+      max-width: 65ch;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+    }
+
+    .prose-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+    .prose-stack .prose { margin-bottom: 0; }
+
+    /* Color-keyed text highlights */
+    .hl-1 {
+      background: var(--highlight-1);
+      color: var(--tertiary);
+      font-weight: 500;
+      padding: 0 0.12em;
+    }
+    .hl-2 {
+      background: var(--highlight-2);
+      color: var(--secondary);
+      font-weight: 500;
+      padding: 0 0.12em;
+    }
+    .hl-3 {
+      background: var(--highlight-3);
+      color: var(--data-3);
+      font-weight: 500;
+      padding: 0 0.12em;
+    }
+
+    /* Ink-ruled stat blocks */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-lg);
+      margin: var(--space-lg) 0 0;
+    }
+
+    .stat {
+      border-top: var(--ink-rule);
+      padding-top: var(--space-sm);
+      border-radius: var(--rounded-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .stat-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+
+    .figure-value {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+      font-size: clamp(1.65rem, 1.3rem + 1.2vw, 2.25rem);
+      line-height: 1.05;
+      color: var(--on-surface);
+    }
+
+    .stat-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      line-height: 1.35;
+    }
+    .stat-delta.compare { color: var(--secondary); }
+    .stat-delta.muted { color: var(--on-surface-variant); }
+
+    .stat-bar {
+      height: var(--bar-height);
+      background: var(--surface-container-high);
+      margin-top: var(--space-xs);
+      overflow: hidden;
+    }
+    .stat-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--data-1);
+      transform-origin: left center;
+      transition: transform var(--dur-long) var(--ease-out);
+    }
+    .stat-bar.compare > span { background: var(--data-2); }
+    .stat-bar.context > span { background: var(--on-surface); }
+
+    /* Sections */
+    .story-section {
+      padding-top: var(--space-xl);
+      border-top: var(--hairline);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .story-section.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Newsroom chart furniture */
+    .figure-block {
+      margin: var(--space-lg) 0 var(--space-sm);
+    }
+
+    .chart-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+
+    .chart-title {
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-xs);
+    }
+
+    .chart-sub, .source {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .source {
+      margin-top: var(--space-sm);
+      padding-top: var(--space-xs);
+      border-top: var(--hairline);
+    }
+
+    /* Controls / Buttons / Tabs */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: end;
+    }
+
+    .btn {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline);
+      background-color: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-in-out),
+                  color var(--dur-micro) var(--ease-in-out),
+                  box-shadow var(--dur-micro) var(--ease-in-out);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .btn:hover {
+      background-color: var(--surface-container-low);
+      box-shadow: inset 0 0 0 1px var(--on-surface);
+    }
+
+    .btn[aria-pressed="true"],
+    .btn.is-active {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+
+    .btn[aria-pressed="true"]:hover,
+    .btn.is-active:hover {
+      background-color: var(--on-surface);
+      box-shadow: none;
+    }
+
+    /* Chip tabs */
+    .chip {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded-full);
+      display: inline-block;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Select input */
+    .select-input {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-xl) var(--space-sm) var(--space-md);
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+    }
+
+    /* Chart SVG shared classes */
+    .chart-wrap {
+      width: 100%;
+      min-height: 280px;
+      position: relative;
+    }
+
+    .chart-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    .gridline {
+      stroke: var(--outline-variant);
+      stroke-width: 1;
+      stroke-dasharray: var(--grid-dash);
+    }
+
+    .baseline {
+      stroke: var(--on-surface);
+      stroke-width: 1;
+    }
+
+    .axis-tick {
+      font-family: var(--font-label);
+      font-size: 11px;
+      fill: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .series-context { stroke: var(--data-context); stroke-width: var(--context-stroke); fill: none; }
+    .series-compare { stroke: var(--data-2); stroke-width: var(--compare-stroke); fill: none; }
+    .series-story   { stroke: var(--data-1); stroke-width: var(--story-stroke); fill: none; stroke-linejoin: round; }
+    .series-story-end { fill: var(--data-1); }
+    .series-third   { stroke: var(--data-3); stroke-width: var(--compare-stroke); fill: none; }
+
+    .label-story   { fill: var(--tertiary); font-family: var(--font-label); font-weight: 500; font-size: 11.5px; }
+    .label-compare { fill: var(--secondary); font-family: var(--font-label); font-weight: 500; font-size: 11.5px; }
+    .label-third   { fill: var(--data-3); font-family: var(--font-label); font-weight: 500; font-size: 11.5px; }
+    .label-context { fill: var(--on-surface-variant); font-family: var(--font-label); font-weight: 400; font-size: 11px; }
+
+    .bar-story { fill: var(--data-1); }
+    .bar-compare { fill: var(--data-2); }
+    .bar-third { fill: var(--data-3); }
+    .bar-context { fill: var(--data-context); }
+
+    /* Asymmetry split panels */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+      margin-top: var(--space-md);
+    }
+
+    .aside-panel {
+      background-color: var(--surface-container-low);
+      padding: var(--space-lg);
+      border-top: var(--ink-rule);
+    }
+
+    /* Container-query adaptive cards for pipeline & failure mode breakdown */
+    .card-wrapper { container-type: inline-size; }
+
+    .pipeline-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+
+    @container (max-width: 680px) {
+      .pipeline-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    @container (max-width: 399px) {
+      .pipeline-grid {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .stage-box {
+      border-top: var(--ink-rule);
+      padding: var(--space-sm) 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .stage-box.is-focal {
+      border-top: 3px solid var(--data-1);
+    }
+    .stage-step {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .stage-box.is-focal .stage-step { color: var(--tertiary); }
+    .stage-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--on-surface);
+    }
+    .stage-desc {
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      line-height: 1.45;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    /* Imbalance strip */
+    .imbalance-bar {
+      display: flex;
+      width: 100%;
+      height: 12px;
+      margin: var(--space-sm) 0;
+      background-color: var(--surface-container-high);
+      overflow: hidden;
+    }
+    .imb-normal { background-color: var(--data-context); }
+    .imb-cyst { background-color: var(--outline); }
+    .imb-tumor { background-color: var(--data-2); }
+    .imb-stone { background-color: var(--data-1); }
+
+    .imbalance-legend {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      margin-right: var(--space-xs);
+      vertical-align: middle;
+    }
+
+    /* Interactive stone size / FROC inspector */
+    .threshold-readout {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin: var(--space-md) 0;
+    }
+
+    /* Failure audit bars */
+    .audit-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+    .audit-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: var(--space-xs) var(--space-md);
+      align-items: center;
+      padding-bottom: var(--space-xs);
+      border-bottom: var(--hairline);
+    }
+    .audit-name {
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      color: var(--on-surface);
+    }
+    .audit-count {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+    .audit-track {
+      grid-column: 1 / -1;
+      height: var(--bar-height);
+      background-color: var(--surface-container-high);
+    }
+    .audit-fill {
+      height: 100%;
+      background-color: var(--data-context);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+    .audit-row.is-primary .audit-fill { background-color: var(--data-1); }
+    .audit-row.is-primary .audit-count { color: var(--tertiary); font-weight: 500; }
+
+    /* Newsroom Table */
+    .table-scroll {
+      width: 100%;
+      overflow-x: auto;
+      margin-top: var(--space-md);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--on-surface-variant);
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--ink-rule);
+      vertical-align: bottom;
+      white-space: nowrap;
+    }
+
+    th.num, td.num {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    tbody td {
+      padding: var(--space-sm) var(--space-sm);
+      border-bottom: var(--hairline);
+      vertical-align: top;
+      font-size: 0.9375rem;
+      line-height: 1.45;
+    }
+
+    tbody tr:hover {
+      background-color: var(--surface-container-low);
+    }
+
+    tbody tr.is-clinical {
+      background-color: color-mix(in srgb, var(--data-1) 6%, var(--background));
+    }
+
+    .sort-btn {
+      font-family: inherit;
+      font-size: inherit;
+      font-weight: inherit;
+      text-transform: inherit;
+      letter-spacing: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      padding: var(--space-xs) 0;
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+    .sort-btn[aria-sort="descending"],
+    .sort-btn[aria-sort="ascending"] {
+      color: var(--on-surface);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .study-title-cell {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      color: var(--on-surface);
+      display: block;
+    }
+    .study-venue {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .inline-note {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--secondary);
+      margin-top: var(--space-xs);
+    }
+
+    /* Callout / methods accordion */
+    details.methods-box {
+      background-color: var(--surface-container-low);
+      padding: var(--space-md) var(--space-lg);
+      border-top: var(--hairline);
+      margin-top: var(--space-lg);
+    }
+    details.methods-box summary {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.95rem;
+      cursor: pointer;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      color: var(--on-surface);
+    }
+    details.methods-box p {
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      color: var(--on-surface-variant);
+      max-width: 68ch;
+      margin: var(--space-sm) 0 0;
+    }
+
+    /* Draw-in path animation */
+    .draw-line {
+      stroke-dasharray: 900;
+      stroke-dashoffset: 0;
+      transition: stroke-dashoffset var(--dur-long) var(--ease-out);
+    }
+
+    /* Responsive mobile layout */
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+        gap: var(--space-xl);
+      }
+      .stats-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--space-md);
+      }
+      .split-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--space-lg);
+      }
+      .imbalance-legend {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .threshold-readout {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .story-section {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- OPENING HEADER & HEADLINE FIGURES -->
+    <header>
+      <p class="kicker">Empirical Synthesis · Deep Learning in Renal CT</p>
+      <h1>Why 99.5% Kidney CT Accuracy Breaks Down in the Clinic</h1>
+      <p class="deck">
+        Across recent deep-learning studies on computed tomography, models routinely post near-perfect scores on curated hospital slices. Yet when tested across rare subclasses or evaluated on 6,185 external clinical scans, performance splits cleanly along three fault lines: organ isolation, class imbalance, and low-dose image noise.
+      </p>
+      <div class="byline-strip">
+        <span>7 Peer-Reviewed Studies (2022–2024)</span>
+        <span>Curated Benchmark: 12,446–12,510 CT Slices</span>
+        <span>External Clinical Cohort: 6,185 CT Scans</span>
+      </div>
+
+      <div class="stats-row" aria-label="Headline cross-study figures">
+        <div class="stat">
+          <span class="stat-label">Peak 2-Stage Accuracy</span>
+          <span class="figure-value">99.48%</span>
+          <span class="stat-delta">UNet + VGG16 (Normal vs Tumor)</span>
+          <div class="stat-bar" aria-hidden="true"><span style="width: 99.48%;"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">YOLOv8n-cls Tumor Recall</span>
+          <span class="figure-value">30.41%</span>
+          <span class="stat-delta compare">69.6% of tumors missed on 4-class test</span>
+          <div class="stat-bar compare" aria-hidden="true"><span style="width: 30.41%;"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">ResNet50 Stone Recall</span>
+          <span class="figure-value">28.86%</span>
+          <span class="stat-delta compare">Collapsed on 11.1% minority class</span>
+          <div class="stat-bar compare" aria-hidden="true"><span style="width: 28.86%;"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Clinical External AUC</span>
+          <span class="figure-value">0.95</span>
+          <span class="stat-delta muted">0.88 sens / 0.91 spec across 6,185 scans</span>
+          <div class="stat-bar context" aria-hidden="true"><span style="width: 95%;"></span></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- SECTION 1: THE BENCHMARK ILLUSION & CLASS COLLAPSE -->
+    <section class="story-section is-visible" id="sec-imbalance">
+      <p class="kicker">Finding 01 · The Headline Metric Trap</p>
+      <h2>Overall Accuracy Conceals Severe Minority-Class Collapse</h2>
+      <div class="prose-stack">
+        <p class="prose">
+          Chronic kidney disease already affects more than 10% of the global population and is projected to climb from the 16th to the 6th leading cause of death by 2040. To automate screening, four of the seven studies train and test on the same public Dhaka PACS repository (12,446 axial and coronal CT slices). On paper, overall accuracy looks solved: Narmada et al. (2022) reach 99.36% with a compact 6-layer CNN, Chaki and Uçar (2024) hit 99.8% on quality slices with an inductive transfer ensemble, and <span class="hl-1">Hossain et al. (2023) achieve 98.66%</span> across all four classes.
+        </p>
+        <p class="prose">
+          Per-class evaluation tells a sharper story. The 12,446-image dataset contains 5,077 normal kidneys (40.8%) against just 1,377 stones (11.1%)—a 3.69-to-1 skew. Under that imbalance, <span class="hl-2">YOLOv8n-cls (Pande and Agarwal 2024)</span> posts 82.52% overall accuracy and 96.52% tumor precision, yet catches only 30.41% of actual tumors. Likewise, off-the-shelf backbones in Hossain et al.—ResNet50 (87.92% overall) and EANet (83.65% overall)—fall to 28.86% and 31.41% recall on kidney stones.
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="chart-header">
+          <div>
+            <p class="chart-title">Per-Class Diagnostic Performance Across the Four Kaggle Categories</p>
+            <p class="chart-sub" id="class-chart-sub">Metric: Recall / Sensitivity (%) · 12,446-image Dhaka CT distribution</p>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Select Metric</span>
+            <div class="btn-row" role="group" aria-label="Select classification metric">
+              <button type="button" class="btn is-active" id="btn-metric-recall" aria-pressed="true" onclick="setClassMetric('recall')">Recall (%)</button>
+              <button type="button" class="btn" id="btn-metric-f1" aria-pressed="false" onclick="setClassMetric('f1')">F1-Score (%)</button>
+              <button type="button" class="btn" id="btn-metric-precision" aria-pressed="false" onclick="setClassMetric('precision')">Precision (%)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Dataset Skew Strip -->
+        <div aria-label="Kaggle CT Dataset Class Distribution">
+          <div class="imbalance-bar" role="img" aria-label="Proportional class distribution: Normal 40.8%, Cyst 29.8%, Tumor 18.3%, Stone 11.1%">
+            <div class="imb-normal" style="width: 40.79%;"></div>
+            <div class="imb-cyst" style="width: 29.80%;"></div>
+            <div class="imb-tumor" style="width: 18.34%;"></div>
+            <div class="imb-stone" style="width: 11.06%;"></div>
+          </div>
+          <div class="imbalance-legend">
+            <span><span class="swatch" style="background: var(--data-context);"></span>Normal: 5,077 (40.8%)</span>
+            <span><span class="swatch" style="background: var(--outline);"></span>Cyst: 3,709 (29.8%)</span>
+            <span><span class="swatch" style="background: var(--data-2);"></span>Tumor: 2,283 (18.3%)</span>
+            <span><span class="swatch" style="background: var(--data-1);"></span>Stone: 1,377 (11.1%)</span>
+          </div>
+        </div>
+
+        <div class="chart-wrap" id="class-chart-wrap" style="min-height: 310px; margin-top: var(--space-md);">
+          <svg id="class-chart-svg" class="chart-svg" viewBox="0 0 760 310" role="img" aria-label="Grouped per-class metric comparison chart"></svg>
+        </div>
+
+        <p class="inline-note" id="class-insight-note">
+          Key divergence: ResNet50 and EANet hold 87–97% recall on Normal scans but miss over two-thirds of Stones (28.9% and 31.4% recall); YOLOv8n-cls misses 69.6% of Tumors.
+        </p>
+        <p class="source">
+          Sources: Hossain et al. (2023), 3,734 test images; Pande &amp; Agarwal (2024), 2,489 test images.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 2: SEGMENTATION FIRST -->
+    <section class="story-section" id="sec-segmentation">
+      <p class="kicker">Finding 02 · Organ Isolation Before Diagnosis</p>
+      <h2>Segmenting the Kidney First Rescues Downstream Classifiers</h2>
+      <div class="prose-stack">
+        <p class="prose">
+          Raw abdominal CT slices are dominated by ribs, spine, liver, spleen, and bowel gas—confounders that easily mislead standard image classifiers. When Hossain et al. (2023) introduced marker-based watershed segmentation before training, accuracy jumped for identical architectures compared with unsegmented baselines reported by Islam et al. (2022): <span class="hl-2">ResNet50 rose from 73.80% to 87.92%</span> (+14.12 percentage points) and EANet climbed from 77.02% to 83.65% (+6.63 points).
+        </p>
+        <p class="prose">
+          Not all segmenters extract equal anatomy. In Mehedi et al. (2022), radiologist-guided VOTT bounding masks trained both UNet and SegNet for 100 epochs on 128×128 slices. While pixel accuracy looked close (97.58% vs. 96.38%), <span class="hl-1">UNet achieved a 54.40% Dice coefficient</span> against SegNet’s 31.91%—a 22.5-point edge in true boundary overlap. Passing UNet-cropped kidneys into VGG16 yielded 99.48% classification accuracy (only 1 false positive and 1 false negative across 382 test cases), with Grad-CAM confirming that predictions anchored on tumor tissue rather than background clutter.
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <!-- Left: Interactive Pipeline Inspector -->
+        <div class="figure-block" style="margin-top: 0;">
+          <div class="chart-header" style="margin-bottom: var(--space-sm);">
+            <div>
+              <p class="chart-title">Two-Stage Pipeline Architecture Inspector</p>
+              <p class="chart-sub">Compare how three studies isolate the kidney before classifying lesions</p>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <span class="control-label">Select Pipeline Study</span>
+            <div class="btn-row" role="group" aria-label="Select segmentation pipeline">
+              <button type="button" class="btn is-active" id="pipe-btn-mehedi" aria-pressed="true" onclick="selectPipeline('mehedi')">UNet + VGG16 (2022)</button>
+              <button type="button" class="btn" id="pipe-btn-hossain" aria-pressed="false" onclick="selectPipeline('hossain')">Watershed + CNN (2023)</button>
+              <button type="button" class="btn" id="pipe-btn-elton" aria-pressed="false" onclick="selectPipeline('elton')">3D U-Net + 3D CNN (2022)</button>
+            </div>
+          </div>
+
+          <div class="card-wrapper">
+            <div class="pipeline-grid" id="pipeline-stages"></div>
+          </div>
+
+          <p class="source" id="pipeline-source">
+            Source: Mehedi et al. (2022), IEEE DICTA — Normal vs. Tumor binary classification (n = 382 test).
+          </p>
+        </div>
+
+        <!-- Right: UNet vs SegNet & Watershed Lift -->
+        <div class="aside-panel">
+          <p class="chart-title">Segmentation Quality &amp; Accuracy Lift</p>
+          <p class="chart-sub">UNet vs. SegNet (%) and Watershed pre-crop gain</p>
+          <div class="chart-wrap" style="min-height: 250px; margin-top: var(--space-md);">
+            <svg id="seg-chart-svg" class="chart-svg" viewBox="0 0 420 255" role="img" aria-label="Bar chart comparing UNet vs SegNet Dice and Precision, and ResNet50 Watershed lift"></svg>
+          </div>
+          <p class="source">
+            Sources: Mehedi et al. (2022), Table I; Hossain et al. (2023), Sec. V-C.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: OPTIMIZER & REGULARIZATION SENSITIVITY -->
+    <section class="story-section" id="sec-optimizers">
+      <p class="kicker">Finding 03 · Training Dynamics &amp; Regularization</p>
+      <h2>Optimizer Choice Swings Accuracy by Up to 68 Percentage Points</h2>
+      <div class="prose-stack">
+        <p class="prose">
+          Even after isolating the kidney, deep networks remain acutely sensitive to gradient update rules and layer regularization. In Hossain et al. (2023), holding their 16-layer CNN architecture, learning rate (0.001), and watershed masks fixed while swapping only the optimizer produced a <span class="hl-1">30.07-point spread</span>—from 98.66% with RMSProp down to 68.59% with Adadelta.
+        </p>
+        <p class="prose">
+          Raja Subramanian et al. (2023) observed an even sharper interaction on a balanced 1,600-image Dhaka cohort (400 scans per class). When dropout was used without data augmentation, <span class="hl-2">Adam collapsed to 31.50%</span> accuracy while SGD reached 97.83%. Yet when filters were applied uniformly across all convolutional layers and trained for just 5 epochs, Adam recovered to 100.00% validation accuracy (0.0040 loss)—underscoring how fragile unvalidated hyperparameter recipes can be.
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="chart-header">
+          <div>
+            <p class="chart-title">Optimizer &amp; Architecture Sensitivity Across Controlled Ablations</p>
+            <p class="chart-sub" id="opt-chart-sub">Test / validation accuracy (%) across five gradient optimizers</p>
+          </div>
+          <div class="control-group">
+            <span class="control-label">Select Study Cohort</span>
+            <div class="btn-row" role="group" aria-label="Select optimizer ablation dataset">
+              <button type="button" class="btn is-active" id="opt-btn-hossain" aria-pressed="true" onclick="selectOptCohort('hossain')">Hossain et al. (16L CNN)</button>
+              <button type="button" class="btn" id="opt-btn-raja-drop" aria-pressed="false" onclick="selectOptCohort('rajaDrop')">Raja Subramanian (Dropout Only)</button>
+              <button type="button" class="btn" id="opt-btn-raja-aug" aria-pressed="false" onclick="selectOptCohort('rajaAug')">Raja Subramanian (Dropout + Aug)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-wrap" style="min-height: 250px;">
+          <svg id="opt-chart-svg" class="chart-svg" viewBox="0 0 760 250" role="img" aria-label="Horizontal comparison of optimizer accuracy"></svg>
+        </div>
+        <p class="source" id="opt-source">
+          Source: Hossain et al. (2023), Table II — 3,734 test scans, lr = 0.001, categorical cross-entropy.
+        </p>
+      </div>
+    </section>
+
+    <!-- SECTION 4: THE CLINICAL REALITY GAP -->
+    <section class="story-section" id="sec-clinical">
+      <p class="kicker">Finding 04 · Beyond Kaggle Slices</p>
+      <h2>Noisy Low-Dose CT, Tiny Stones &amp; Vascular Mimics</h2>
+      <div class="prose-stack">
+        <p class="prose">
+          Curated 2D JPG slices strip away the physics that makes clinical radiology hard. Chaki and Uçar (2024) demonstrated that introducing image noise drops even a 3-backbone ensemble (DarkNet19, InceptionV3, ResNet101 with Iterative ReliefF and Bayesian KNN) from 99.8% to 96.7% accuracy. On true volumetric noncontrast CT colonography scans, Elton et al. (2022) tested a full 3D pipeline (3D U-Net + gradient anisotropic diffusion + 130 HU region growing + 13-layer 3D CNN) on a noisy internal test set (NNMC-CTC, 77 stones, 21 smaller than 5 mm³) and an external cohort of <span class="hl-3">6,185 patients from the University of Wisconsin</span>.
+        </p>
+        <p class="prose">
+          Their clinical audit exposes why 2D accuracy scores cannot be extrapolated to hospital screening. On NNMC-CTC, sensitivity jumped from 0.52 (in a 2014 TV-flow + SVM baseline) to <span class="hl-1">0.86 at 0.5 false positives per scan</span>, and stone volume closely tracked radiologist measurements (r² = 0.952). Yet overall sensitivity plateaued at 0.92 because iterative denoising erased the smallest, dimmest stones, while <span class="hl-2">atherosclerotic plaques in the renal sinus</span> mimicked calculi and caused 9 of 15 sampled false positives.
+        </p>
+      </div>
+
+      <div class="split-grid">
+        <!-- Left: Interactive Stone Volume Threshold Explorer -->
+        <div class="figure-block" style="margin-top: 0;">
+          <div class="chart-header" style="margin-bottom: var(--space-sm);">
+            <div>
+              <p class="chart-title">Stone Size vs. Detection Sensitivity &amp; False-Positive Tradeoff</p>
+              <p class="chart-sub">NNMC-CTC noisy test set (77 stones, 1–433 mm³, mean 44.69 mm³)</p>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label for="stone-size-select" class="control-label">Minimum Stone Volume Filter</label>
+            <select id="stone-size-select" class="select-input" onchange="updateStoneThreshold(this.value)">
+              <option value="all">All stones (≥ 0 mm³ · includes 21 stones &lt; 5 mm³)</option>
+              <option value="gt27">Moderate &amp; large stones (&gt; 27 mm³ · &gt; 3.7 mm diameter)</option>
+              <option value="external">External UW-CTC validation (6,185 patients · Youden point)</option>
+            </select>
+          </div>
+
+          <div class="threshold-readout" id="stone-readout">
+            <div class="stat">
+              <span class="stat-label">Sensitivity</span>
+              <span class="figure-value" id="stone-sens-val">0.86</span>
+              <span class="stat-delta" id="stone-sens-note">vs. 0.52 in 2014 SVM baseline</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">False-Positive Rate</span>
+              <span class="figure-value" id="stone-fp-val">0.50 / scan</span>
+              <span class="stat-delta compare" id="stone-fp-note">Plateau at 0.92 sens due to denoising</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Volumetric Fit / AUC</span>
+              <span class="figure-value" id="stone-auc-val">r² = 0.952</span>
+              <span class="stat-delta muted" id="stone-auc-note">Rel. vol. error 0.31 ± 0.92</span>
+            </div>
+          </div>
+
+          <div class="chart-wrap" style="min-height: 220px;">
+            <svg id="froc-chart-svg" class="chart-svg" viewBox="0 0 460 220" role="img" aria-label="Sensitivity comparison between 2022 3D Deep Learning and 2014 SVM baseline across operating thresholds"></svg>
+          </div>
+
+          <p class="source">
+            Source: Elton et al. (2022), Medical Physics — NNMC-CTC (n = 90 test scans) &amp; UW-CTC (n = 6,185).
+          </p>
+        </div>
+
+        <!-- Right: Failure Mode Audit -->
+        <div class="aside-panel">
+          <p class="chart-title">Why Clinical Models Fail: Error Audit</p>
+          <p class="chart-sub" id="audit-sub">NNMC-CTC sampled false positives (n = 15)</p>
+
+          <div class="btn-row" style="margin-top: var(--space-sm);" role="group" aria-label="Select clinical error audit">
+            <button type="button" class="btn is-active" id="audit-btn-nnmc-fp" aria-pressed="true" onclick="selectAudit('nnmc_fp')">NNMC False Positives</button>
+            <button type="button" class="btn" id="audit-btn-uw-fp" aria-pressed="false" onclick="selectAudit('uw_fp')">UW-CTC False Positives</button>
+            <button type="button" class="btn" id="audit-btn-uw-fn" aria-pressed="false" onclick="selectAudit('uw_fn')">UW-CTC False Negatives</button>
+          </div>
+
+          <div class="audit-list" id="audit-list"></div>
+
+          <p class="source">
+            Source: Elton et al. (2022), Sec. 4 — Random error audits at 0.5 CNN threshold.
+          </p>
+        </div>
+      </div>
+
+      <details class="methods-box">
+        <summary>Why Denoising Method &amp; Slice Thickness Matter in 3D Stone Volumetry</summary>
+        <p>
+          Elton et al. (2022) retained thin 1.0–1.25 mm CT slices instead of downsampling to thicker 3 mm slices: thicker reconstructions suffer from partial volume averaging that shrinks apparent stone volume and drops peak Hounsfield attenuation, causing stones under 3 mm to vanish. For noise reduction, total-variation denoising (<code>denoise_tv_chambolle</code>) artificially suppressed stone intensity below the 130 HU threshold, whereas Perona–Malik gradient anisotropic diffusion (<code>GradientAnisotropicDiffusionImageFilter</code>) preserved peak stone brightness while suppressing background quantum noise.
+        </p>
+      </details>
+    </section>
+
+    <!-- SECTION 5: CROSS-STUDY SYNTHESIS LEDGER -->
+    <section class="story-section" id="sec-ledger">
+      <p class="kicker">Synthesis Ledger · Full Evidence Table</p>
+      <h2>How the Seven Kidney CT Studies Compare</h2>
+      <p class="prose">
+        Filter by classification scope or sort by accuracy, test set size, or publication year to compare benchmark pipelines alongside external clinical validation.
+      </p>
+
+      <div class="chart-header" style="margin-bottom: var(--space-sm);">
+        <div class="control-group">
+          <span class="control-label">Filter Scope</span>
+          <div class="btn-row" role="group" aria-label="Filter studies by task type">
+            <button type="button" class="btn is-active" id="flt-all" aria-pressed="true" onclick="filterStudies('all')">All Studies (7)</button>
+            <button type="button" class="btn" id="flt-multi" aria-pressed="false" onclick="filterStudies('multi')">4-Class Disease (4)</button>
+            <button type="button" class="btn" id="flt-binary" aria-pressed="false" onclick="filterStudies('binary')">Tumor / Stone Focused (3)</button>
+          </div>
+        </div>
+        <span class="chip" id="ledger-count-chip">Showing 7 studies</span>
+      </div>
+
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Study &amp; Venue</th>
+              <th>Dataset &amp; Split</th>
+              <th>Segmentation &amp; Model</th>
+              <th class="num">
+                <button type="button" class="sort-btn" id="sort-test" aria-sort="none" onclick="sortStudies('testN')">Test N</button>
+              </th>
+              <th class="num">
+                <button type="button" class="sort-btn" id="sort-acc" aria-sort="descending" onclick="sortStudies('metric')">Headline Score</button>
+              </th>
+              <th>Critical Finding / Caveat</th>
+            </tr>
+          </thead>
+          <tbody id="ledger-tbody"></tbody>
+        </table>
+      </div>
+
+      <p class="source">
+        Sources &amp; Scope Note: Quantitative data synthesized directly from Mehedi et al. (IEEE DICTA 2022), Narmada et al. (IEEE ICCCNT 2022), Elton et al. (Medical Physics 2022), Hossain et al. (IEEE AICAPS 2023), Raja Subramanian et al. (IEEE ICAISC 2023), Pande &amp; Agarwal (IEEE Access 2024), and Chaki &amp; Uçar (IEEE Access 2024). Three additional stub files in the source collection (Kaushik 2024, McGough 2024, Vemula 2025) contained only page headers in the provided excerpts and are excluded from numerical plots.
+      </p>
+    </section>
+
+  </main>
+
+  <script>
+    /* --- DATA (All strings in backticks, no trailing commas) --- */
+    const CLASS_DATA = {
+      recall: {
+        subtitle: `Metric: Recall / Sensitivity (%) · Ability to catch true positive cases without false negatives`,
+        note: `Key divergence: ResNet50 and EANet hold 87–97% recall on Normal scans but miss over two-thirds of Stones (28.86% and 31.41% recall); YOLOv8n-cls misses 69.59% of Tumors.`,
+        series: [
+          { id: `hossain_cnn`, label: `Hossain CNN (2023)`, cls: `story`, values: [98.76, 98.92, 100.00, 95.27] },
+          { id: `yolov8`, label: `YOLOv8n-cls (2024)`, cls: `compare`, values: [100.00, 92.18, 30.41, 78.54] },
+          { id: `resnet50`, label: `ResNet50 + WS (2023)`, cls: `context`, values: [97.45, 92.53, 93.80, 28.86] },
+          { id: `eanet`, label: `EANet + WS (2023)`, cls: `context`, values: [87.29, 99.54, 81.57, 31.41] }
+        ]
+      },
+      f1: {
+        subtitle: `Metric: F1-Score (%) · Harmonic mean balancing precision and recall per class`,
+        note: `Balanced F1 exposes minority collapse: Stone F1 drops to 44.70% (ResNet50) and 43.38% (EANet), while YOLOv8n-cls Tumor F1 falls to 46.25% despite 96.52% precision.`,
+        series: [
+          { id: `hossain_cnn`, label: `Hossain CNN (2023)`, cls: `story`, values: [99.34, 98.79, 97.67, 97.46] },
+          { id: `yolov8`, label: `YOLOv8n-cls (2024)`, cls: `compare`, values: [85.65, 95.19, 46.25, 75.78] },
+          { id: `resnet50`, label: `ResNet50 + WS (2023)`, cls: `context`, values: [90.71, 92.91, 89.47, 44.70] },
+          { id: `eanet`, label: `EANet + WS (2023)`, cls: `context`, values: [92.33, 84.21, 81.38, 43.38] }
+        ]
+      },
+      precision: {
+        subtitle: `Metric: Precision / PPV (%) · Share of positive predictions that are truly positive`,
+        note: `High precision alone can be deceptive: YOLOv8n-cls (96.52% Tumor PPV) and ResNet50 (99.15% Stone PPV) look reliable on precision while missing ~70% of actual cases.`,
+        series: [
+          { id: `hossain_cnn`, label: `Hossain CNN (2023)`, cls: `story`, values: [99.93, 98.65, 95.45, 99.74] },
+          { id: `yolov8`, label: `YOLOv8n-cls (2024)`, cls: `compare`, values: [74.90, 98.41, 96.52, 73.22] },
+          { id: `resnet50`, label: `ResNet50 + WS (2023)`, cls: `context`, values: [84.84, 93.28, 85.53, 99.15] },
+          { id: `eanet`, label: `EANet + WS (2023)`, cls: `context`, values: [98.00, 72.98, 81.19, 70.05] }
+        ]
+      }
+    };
+
+    const CLASSES = [`Normal (40.8%)`, `Cyst (29.8%)`, `Tumor (18.3%)`, `Stone (11.1%)`];
+
+    const PIPELINES = {
+      mehedi: {
+        source: `Source: Mehedi et al. (2022), IEEE DICTA — Normal vs. Tumor binary classification (n = 382 test).`,
+        stages: [
+          { step: `Stage 1 · Annotation`, title: `VOTT Bounding Masks`, desc: `70% of Normal and Tumor CT slices manually annotated with radiologist review; resized 512×512 to 128×128.`, focal: false },
+          { step: `Stage 2 · Segmentation`, title: `UNet (54.40% Dice)`, desc: `Trained 100 epochs (Sigmoid, BCE). Outperformed SegNet (31.91% Dice) and generated masks for remaining 30%.`, focal: true },
+          { step: `Stage 3 · Classifier`, title: `VGG16 Transfer + Dropout`, desc: `Dense(2) + 0.5 dropout, Adam (lr = 0.00001), 50 epochs. Beat InceptionV3 (97.38%) and MobileNetV2 (95.29%).`, focal: false },
+          { step: `Stage 4 · Outcome`, title: `99.48% Acc + Grad-CAM`, desc: `99.21% sensitivity, 99.61% specificity (255 TN, 125 TP, 1 FP, 1 FN). Grad-CAM verified tumor-region focus.`, focal: true }
+        ]
+      },
+      hossain: {
+        source: `Source: Hossain et al. (2023), IEEE AICAPS — 4-class classification (n = 3,734 test images).`,
+        stages: [
+          { step: `Stage 1 · Split & Scale`, title: `12,446 Kaggle CT Slices`, desc: `70/30 train-test split (3,734 test), OpenCV resizing, 1/255 grayscale normalization, ±25° augmentation.`, focal: false },
+          { step: `Stage 2 · Segmentation`, title: `Marker-Based Watershed`, desc: `Otsu thresholding, distance transform, and topographic catchment basins isolate kidney foreground from background.`, focal: true },
+          { step: `Stage 3 · Classifier`, title: `16-Layer Custom CNN`, desc: `4 Conv(3×3) + 4 MaxPool + 3 Dense(512,256,128) + 0.3 Dropout + Softmax(4). RMSProp lr = 0.001.`, focal: false },
+          { step: `Stage 4 · Outcome`, title: `98.66% Acc (AUC 1.00)`, desc: `Outperformed ResNet50 (87.92%) and EANet (83.65%) on the same masks; raised Stone recall to 95.27%.`, focal: true }
+        ]
+      },
+      elton: {
+        source: `Source: Elton et al. (2022), Medical Physics — 3D stone detection & volumetry (NNMC n = 90; UW-CTC n = 6,185).`,
+        stages: [
+          { step: `Stage 1 · 3D Kidney Crop`, title: `3D U-Net + Largest 2`, desc: `Segments whole 3D kidneys on thin 1.0–1.25 mm CT slices; connected components retain the two largest renal volumes.`, focal: false },
+          { step: `Stage 2 · Denoising`, title: `Anisotropic Diffusion`, desc: `Iterative GradientAnisotropicDiffusion (<200 components) + 130 HU region growing on raw CT.`, focal: true },
+          { step: `Stage 3 · FP Filter`, title: `13-Layer 3D CNN`, desc: `24×24×24 voxel boxes (-200 to 1000 HU), dropout 0.65, RAdam, 50/50 reweighting to reject vascular plaques.`, focal: false },
+          { step: `Stage 4 · Outcome`, title: `0.95 External AUC`, desc: `0.86 sensitivity at 0.5 FP/scan on noisy NNMC-CTC (r² = 0.952 volume); 0.88 sens / 0.91 spec on 6,185 UW scans.`, focal: true }
+        ]
+      }
+    };
+
+    const OPT_DATA = {
+      hossain: {
+        sub: `Hossain et al. (2023) · 16-layer Watershed CNN · 3,734 test images (lr = 0.001)`,
+        source: `Source: Hossain et al. (2023), Table II — identical architecture & split; only optimizer changed.`,
+        items: [
+          { name: `RMSProp`, val: 98.66, cls: `story` },
+          { name: `SGD`, val: 96.17, cls: `compare` },
+          { name: `Adam`, val: 92.69, cls: `context` },
+          { name: `Adagrad`, val: 86.40, cls: `context` },
+          { name: `Adadelta`, val: 68.59, cls: `context` }
+        ]
+      },
+      rajaDrop: {
+        sub: `Raja Subramanian et al. (2023) · CNN with Dropout Only · 1,600 balanced images (10 epochs)`,
+        source: `Source: Raja Subramanian et al. (2023), Table I — Adam collapsed to 31.50% without augmentation or all-layer filters.`,
+        items: [
+          { name: `SGD`, val: 97.83, cls: `story` },
+          { name: `RMSProp`, val: 96.42, cls: `compare` },
+          { name: `Adamax`, val: 96.42, cls: `compare` },
+          { name: `Adadelta`, val: 73.25, cls: `context` },
+          { name: `Adam`, val: 31.50, cls: `context` }
+        ]
+      },
+      rajaAug: {
+        sub: `Raja Subramanian et al. (2023) · CNN with Data Augmentation & Dropout · 1,600 balanced images`,
+        source: `Source: Raja Subramanian et al. (2023), Table I — Adding augmentation reversed Adam collapse (98.42%); all-layer filters + Adam hit 100% at 5 epochs.`,
+        items: [
+          { name: `Adam`, val: 98.42, cls: `story` },
+          { name: `RMSProp`, val: 97.08, cls: `compare` },
+          { name: `Adamax`, val: 93.50, cls: `context` },
+          { name: `SGD`, val: 88.67, cls: `context` },
+          { name: `Adadelta`, val: 58.58, cls: `context` }
+        ]
+      }
+    };
+
+    const STONE_STATES = {
+      all: {
+        sens: `0.86`,
+        sensNote: `vs. 0.52 in 2014 SVM baseline (at 0.5 FP/scan)`,
+        fp: `0.50 / scan`,
+        fpNote: `Sensitivity plateaus at 0.92 due to lost tiny stones`,
+        auc: `r² = 0.952`,
+        aucNote: `Rel. volume diff 0.31 ± 0.92 (vs. 1.15 ± 1.27)`,
+        bars: [
+          { label: `Elton 2022 (3D U-Net + CNN)`, val: 86, cls: `story` },
+          { label: `Elton 2022 Max Plateau`, val: 92, cls: `compare` },
+          { label: `Liu 2014 (TV-Flow + SVM)`, val: 52, cls: `context` }
+        ]
+      },
+      gt27: {
+        sens: `0.91`,
+        sensNote: `High detection for clinically larger calculi (>3.7 mm)`,
+        fp: `< 0.05 / scan`,
+        fpNote: `Nearly zero false alarms above 27 mm³ threshold`,
+        auc: `r² = 0.952`,
+        aucNote: `Matches manual Vitrea 130 HU volumetry`,
+        bars: [
+          { label: `Elton 2022 (>27 mm³ stones)`, val: 91, cls: `story` },
+          { label: `Elton 2022 (All stones @ 0.5 FP)`, val: 86, cls: `compare` },
+          { label: `Liu 2014 (All stones @ 0.5 FP)`, val: 52, cls: `context` }
+        ]
+      },
+      external: {
+        sens: `0.88`,
+        sensNote: `E4 stones: 85% (6/7) · E3 stones: 78% (11/14)`,
+        fp: `0.09 (91% spec)`,
+        fpNote: `91% specificity at Youden operating point`,
+        auc: `0.95 AUC`,
+        aucNote: `6,185 UW-CTC external scans (E4 AUC 0.88–0.91)`,
+        bars: [
+          { label: `UW-CTC All Patients (AUC 0.95)`, val: 88, cls: `story` },
+          { label: `UW-CTC E4 Severe (6/7)`, val: 85, cls: `compare` },
+          { label: `UW-CTC E3 Moderate (11/14)`, val: 78, cls: `context` }
+        ]
+      }
+    };
+
+    const AUDIT_DATA = {
+      nnmc_fp: {
+        sub: `NNMC-CTC sampled false positives at 0.5 CNN threshold (n = 15)`,
+        rows: [
+          { name: `Renal sinus vascular plaques`, count: `9 / 15 (60%)`, pct: 60, primary: true },
+          { name: `Image quantum noise`, count: `2 / 15 (13%)`, pct: 13, primary: false },
+          { name: `Unlabeled tiny / uric acid stones`, count: `2 / 15 (13%)`, pct: 13, primary: false },
+          { name: `Oral contrast beam hardening`, count: `1 / 15 (7%)`, pct: 7, primary: false },
+          { name: `Metal object near kidney`, count: `1 / 15 (7%)`, pct: 7, primary: false }
+        ]
+      },
+      uw_fp: {
+        sub: `UW-CTC sampled false positives at 0.5 CNN threshold (n = 15 · 0.95 sens / 0.16 FPR)`,
+        rows: [
+          { name: `Actual stones omitted from report notes`, count: `7 / 15 (47%)`, pct: 47, primary: true },
+          { name: `High-noise CT speckles`, count: `5 / 15 (33%)`, pct: 33, primary: false },
+          { name: `Rib bordering kidney`, count: `1 / 15 (7%)`, pct: 7, primary: false },
+          { name: `Oral contrast beam hardening`, count: `1 / 15 (7%)`, pct: 7, primary: false },
+          { name: `Large calcified tumor`, count: `1 / 15 (7%)`, pct: 7, primary: false }
+        ]
+      },
+      uw_fn: {
+        sub: `UW-CTC sampled false negatives at 0.5 CNN threshold (n = 10)`,
+        rows: [
+          { name: `Small stones erased by iterative denoising`, count: `9 / 10 (90%)`, pct: 90, primary: true },
+          { name: `Mislabeled ureteral stone (not renal)`, count: `1 / 10 (10%)`, pct: 10, primary: false }
+        ]
+      }
+    };
+
+    const STUDIES = [
+      {
+        authors: `Chaki & Uçar (2024)`,
+        venue: `IEEE Access`,
+        year: 2024,
+        scope: `binary`,
+        dataset: `3 CT Stone Datasets (Quality + Noisy)`,
+        pipeline: `DarkNet19 + InceptionV3 + ResNet101 + ReliefF + BO-KNN`,
+        testN: 12446,
+        testLabel: `10-fold CV`,
+        metric: 99.80,
+        metricLabel: `99.8% (96.7% noisy)`,
+        caveat: `3.1-point drop when evaluated on noisy CT slices; stone-focused binary task.`,
+        clinical: false
+      },
+      {
+        authors: `Mehedi et al. (2022)`,
+        venue: `IEEE DICTA`,
+        year: 2022,
+        scope: `binary`,
+        dataset: `Kaggle Normal + Tumor (70/15/15)`,
+        pipeline: `VOTT + UNet (54.4% Dice) → VGG16 + Grad-CAM`,
+        testN: 382,
+        testLabel: `382 slices`,
+        metric: 99.48,
+        metricLabel: `99.48% Acc`,
+        caveat: `Binary Normal vs. Tumor only; excludes Cyst and Stone; UNet trained on 70% manual boxes.`,
+        clinical: false
+      },
+      {
+        authors: `Narmada et al. (2022)`,
+        venue: `IEEE ICCCNT`,
+        year: 2022,
+        scope: `multi`,
+        dataset: `Dhaka PACS 12,510 (90/5/5)`,
+        pipeline: `Custom 6-Conv CNN (354,532 params, Softmax)`,
+        testN: 629,
+        testLabel: `629 slices`,
+        metric: 99.36,
+        metricLabel: `99.36% Acc`,
+        caveat: `Only 5% test split (629 images) from same Dhaka PACS repository; no external cohort.`,
+        clinical: false
+      },
+      {
+        authors: `Raja Subramanian et al. (2023)`,
+        venue: `IEEE ICAISC`,
+        year: 2023,
+        scope: `multi`,
+        dataset: `Dhaka PACS 1,600 balanced (400/class)`,
+        pipeline: `CNN variants + 5-optimizer ablation`,
+        testN: 346,
+        testLabel: `346 slices`,
+        metric: 98.99,
+        metricLabel: `98.99% (99.82% abs.)`,
+        caveat: `Small balanced subset; Adam with dropout-only fell to 31.50% without augmentation.`,
+        clinical: false
+      },
+      {
+        authors: `Hossain et al. (2023)`,
+        venue: `IEEE AICAPS`,
+        year: 2023,
+        scope: `multi`,
+        dataset: `Kaggle 12,446 (70/30 split)`,
+        pipeline: `Watershed Seg → 16-Layer CNN (RMSProp)`,
+        testN: 3734,
+        testLabel: `3,734 slices`,
+        metric: 98.66,
+        metricLabel: `98.66% Acc`,
+        caveat: `Watershed rescued ResNet50 (+14.1 pts), yet ResNet50/EANet still collapsed on Stone recall.`,
+        clinical: false
+      },
+      {
+        authors: `Elton et al. (2022)`,
+        venue: `Medical Physics`,
+        year: 2022,
+        scope: `binary`,
+        dataset: `NNMC-CTC (180) + UW-CTC (6,185)`,
+        pipeline: `3D U-Net + Anisotropic Diff + 13L 3D CNN`,
+        testN: 6185,
+        testLabel: `6,185 scans`,
+        metric: 95.00,
+        metricLabel: `0.95 AUC (0.86 sens)`,
+        caveat: `True external 3D clinical validation; renal sinus plaques & denoising loss limit sensitivity.`,
+        clinical: true
+      },
+      {
+        authors: `Pande & Agarwal (2024)`,
+        venue: `IEEE Access`,
+        year: 2024,
+        scope: `multi`,
+        dataset: `Kaggle 12,446 (80/20 split)`,
+        pipeline: `YOLOv8n-cls single-pass (128 px, 50 ep)`,
+        testN: 2489,
+        testLabel: `2,489 slices`,
+        metric: 82.52,
+        metricLabel: `82.52% Acc`,
+        caveat: `100% Normal recall masks 30.41% Tumor recall (46.25% Tumor F1) and 75.28% macro recall.`,
+        clinical: false
+      }
+    ];
+
+    /* --- STATE --- */
+    let currentMetric = `recall`;
+    let currentPipeline = `mehedi`;
+    let currentOptCohort = `hossain`;
+    let currentAudit = `nnmc_fp`;
+    let currentFilter = `all`;
+    let currentSortKey = `metric`;
+    let currentSortDir = `desc`;
+
+    /* --- HELPERS --- */
+    function svgEl(tag, attrs, text) {
+      const el = document.createElementNS(`http://www.w3.org/2000/svg`, tag);
+      if (attrs) {
+        Object.keys(attrs).forEach(function(k) {
+          el.setAttribute(k, String(attrs[k]));
+        });
+      }
+      if (text !== undefined && text !== null) {
+        el.textContent = String(text);
+      }
+      return el;
+    }
+
+    function setGroupPressed(ids, activeId) {
+      ids.forEach(function(id) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const active = id === activeId;
+        el.classList.toggle(`is-active`, active);
+        el.setAttribute(`aria-pressed`, active ? `true` : `false`);
+      });
+    }
+
+    /* --- CHART 1: PER-CLASS METRIC EXPLORER --- */
+    function renderClassChart(metricKey) {
+      const svg = document.getElementById(`class-chart-svg`);
+      const sub = document.getElementById(`class-chart-sub`);
+      const note = document.getElementById(`class-insight-note`);
+      if (!svg) return;
+      const cfg = CLASS_DATA[metricKey];
+      if (!cfg) return;
+
+      if (sub) sub.textContent = cfg.subtitle;
+      if (note) note.textContent = cfg.note;
+
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      const W = 760, H = 310;
+      const padL = 46, padR = 160, padT = 26, padB = 46;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      /* Gridlines at 0, 25, 50, 75, 100 */
+      [0, 25, 50, 75, 100].forEach(function(tick) {
+        const y = padT + plotH - (tick / 100) * plotH;
+        const line = svgEl(`line`, {
+          x1: padL, x2: padL + plotW, y1: y, y2: y,
+          class: tick === 0 ? `baseline` : `gridline`
+        });
+        svg.appendChild(line);
+        const label = svgEl(`text`, {
+          x: padL - 8, y: y + 4,
+          'text-anchor': `end`,
+          class: `axis-tick`
+        }, `${tick}%`);
+        svg.appendChild(label);
+      });
+
+      const groupW = plotW / CLASSES.length;
+      const barW = 24;
+      const gap = 6;
+      const clusterW = cfg.series.length * barW + (cfg.series.length - 1) * gap;
+
+      /* Direct legend at top-right */
+      cfg.series.forEach(function(s, idx) {
+        const ly = padT + 12 + idx * 24;
+        const lx = padL + plotW + 18;
+        const barCls = s.cls === `story` ? `bar-story` : (s.cls === `compare` ? `bar-compare` : `bar-context`);
+        const lblCls = s.cls === `story` ? `label-story` : (s.cls === `compare` ? `label-compare` : `label-context`);
+        svg.appendChild(svgEl(`rect`, { x: lx, y: ly - 9, width: 14, height: 10, class: barCls }));
+        svg.appendChild(svgEl(`text`, { x: lx + 20, y: ly, class: lblCls }, s.label));
+      });
+
+      /* Bars */
+      CLASSES.forEach(function(cName, cIdx) {
+        const cx = padL + cIdx * groupW + (groupW - clusterW) / 2;
+        const xMid = padL + cIdx * groupW + groupW / 2;
+
+        svg.appendChild(svgEl(`text`, {
+          x: xMid, y: padT + plotH + 22,
+          'text-anchor': `middle`,
+          class: `axis-tick`
+        }, cName));
+
+        cfg.series.forEach(function(s, sIdx) {
+          const v = s.values[cIdx];
+          const bh = (v / 100) * plotH;
+          const bx = cx + sIdx * (barW + gap);
+          const by = padT + plotH - bh;
+          const barCls = s.cls === `story` ? `bar-story` : (s.cls === `compare` ? `bar-compare` : `bar-context`);
+
+          svg.appendChild(svgEl(`rect`, {
+            x: bx, y: by, width: barW, height: bh, class: barCls
+          }));
+
+          /* Direct labels on focal drops or story bars */
+          const showVal = s.cls === `story` || v < 50 || (s.cls === `compare` && cIdx === 2);
+          if (showVal) {
+            const lblCls = s.cls === `story` ? `label-story` : (s.cls === `compare` ? `label-compare` : `label-context`);
+            svg.appendChild(svgEl(`text`, {
+              x: bx + barW / 2,
+              y: Math.max(padT + 10, by - 5),
+              'text-anchor': `middle`,
+              class: lblCls
+            }, `${v.toFixed(0)}`));
+          }
+        });
+      });
+
+      /* Callout annotation on collapse */
+      if (metricKey === `recall`) {
+        svg.appendChild(svgEl(`text`, {
+          x: padL + plotW + 18, y: padT + 146,
+          class: `label-compare`
+        }, `YOLOv8n Tumor: 30.4%`));
+        svg.appendChild(svgEl(`text`, {
+          x: padL + plotW + 18, y: padT + 166,
+          class: `label-context`
+        }, `ResNet50 Stone: 28.9%`));
+      }
+    }
+
+    function setClassMetric(metric) {
+      currentMetric = metric;
+      setGroupPressed([`btn-metric-recall`, `btn-metric-f1`, `btn-metric-precision`], `btn-metric-${metric}`);
+      renderClassChart(metric);
+    }
+
+    /* --- SECTION 2: PIPELINE & SEGMENTATION --- */
+    function selectPipeline(key) {
+      currentPipeline = key;
+      setGroupPressed([`pipe-btn-mehedi`, `pipe-btn-hossain`, `pipe-btn-elton`], `pipe-btn-${key}`);
+      const container = document.getElementById(`pipeline-stages`);
+      const srcEl = document.getElementById(`pipeline-source`);
+      const data = PIPELINES[key];
+      if (!container || !data) return;
+
+      if (srcEl) srcEl.textContent = data.source;
+      while (container.firstChild) container.removeChild(container.firstChild);
+
+      data.stages.forEach(function(st) {
+        const box = document.createElement(`div`);
+        box.className = st.focal ? `stage-box is-focal` : `stage-box`;
+
+        const step = document.createElement(`span`);
+        step.className = `stage-step`;
+        step.textContent = st.step;
+
+        const title = document.createElement(`span`);
+        title.className = `stage-title`;
+        title.textContent = st.title;
+
+        const desc = document.createElement(`p`);
+        desc.className = `stage-desc`;
+        desc.textContent = st.desc;
+
+        box.appendChild(step);
+        box.appendChild(title);
+        box.appendChild(desc);
+        container.appendChild(box);
+      });
+    }
+
+    function renderSegChart() {
+      const svg = document.getElementById(`seg-chart-svg`);
+      if (!svg) return;
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      const rows = [
+        { label: `Dice Coef. (UNet vs SegNet)`, a: 54.40, b: 31.91, aLbl: `UNet 54.4%`, bLbl: `SegNet 31.9%` },
+        { label: `Seg. Precision (UNet vs SegNet)`, a: 59.52, b: 37.11, aLbl: `UNet 59.5%`, bLbl: `SegNet 37.1%` },
+        { label: `ResNet50 Acc (Watershed vs Raw)`, a: 87.92, b: 73.80, aLbl: `With WS 87.9%`, bLbl: `No WS 73.8%` },
+        { label: `EANet Acc (Watershed vs Raw)`, a: 83.65, b: 77.02, aLbl: `With WS 83.7%`, bLbl: `No WS 77.0%` }
+      ];
+
+      const W = 420, padL = 8, padR = 8, padT = 10, rowH = 58;
+      const barMaxW = W - padL - padR - 105;
+
+      rows.forEach(function(r, idx) {
+        const y0 = padT + idx * rowH;
+        svg.appendChild(svgEl(`text`, { x: padL, y: y0 + 12, class: `axis-tick` }, r.label));
+
+        /* Track A (focal) */
+        const wa = (r.a / 100) * barMaxW;
+        const barClsA = idx < 2 ? `bar-story` : `bar-compare`;
+        const lblClsA = idx < 2 ? `label-story` : `label-compare`;
+        svg.appendChild(svgEl(`rect`, { x: padL, y: y0 + 19, width: barMaxW, height: 10, style: `fill: var(--surface-container-high)` }));
+        svg.appendChild(svgEl(`rect`, { x: padL, y: y0 + 19, width: wa, height: 10, class: barClsA }));
+        svg.appendChild(svgEl(`text`, { x: padL + barMaxW + 8, y: y0 + 28, class: lblClsA }, r.aLbl));
+
+        /* Track B (context) */
+        const wb = (r.b / 100) * barMaxW;
+        svg.appendChild(svgEl(`rect`, { x: padL, y: y0 + 33, width: barMaxW, height: 10, style: `fill: var(--surface-container-high)` }));
+        svg.appendChild(svgEl(`rect`, { x: padL, y: y0 + 33, width: wb, height: 10, class: `bar-context` }));
+        svg.appendChild(svgEl(`text`, { x: padL + barMaxW + 8, y: y0 + 42, class: `label-context` }, r.bLbl));
+      });
+    }
+
+    /* --- SECTION 3: OPTIMIZER CHART --- */
+    function renderOptChart(key) {
+      const svg = document.getElementById(`opt-chart-svg`);
+      const sub = document.getElementById(`opt-chart-sub`);
+      const src = document.getElementById(`opt-source`);
+      const data = OPT_DATA[key];
+      if (!svg || !data) return;
+
+      if (sub) sub.textContent = data.sub;
+      if (src) src.textContent = data.source;
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      const W = 760, H = 250;
+      const padL = 110, padR = 80, padT = 16, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      [0, 25, 50, 75, 100].forEach(function(t) {
+        const x = padL + (t / 100) * plotW;
+        svg.appendChild(svgEl(`line`, {
+          x1: x, x2: x, y1: padT, y2: padT + plotH,
+          class: t === 0 ? `baseline` : `gridline`
+        }));
+        svg.appendChild(svgEl(`text`, {
+          x: x, y: padT + plotH + 18,
+          'text-anchor': `middle`,
+          class: `axis-tick`
+        }, `${t}%`));
+      });
+
+      const stepY = plotH / data.items.length;
+      data.items.forEach(function(item, idx) {
+        const y = padT + idx * stepY + (stepY - 18) / 2;
+        const bw = (item.val / 100) * plotW;
+        const barCls = item.cls === `story` ? `bar-story` : (item.cls === `compare` ? `bar-compare` : `bar-context`);
+        const lblCls = item.cls === `story` ? `label-story` : (item.cls === `compare` ? `label-compare` : `label-context`);
+
+        svg.appendChild(svgEl(`text`, {
+          x: padL - 10, y: y + 13,
+          'text-anchor': `end`,
+          class: item.cls === `story` ? `label-story` : `axis-tick`
+        }, item.name));
+
+        svg.appendChild(svgEl(`rect`, {
+          x: padL, y: y, width: plotW, height: 18,
+          style: `fill: var(--surface-container-high)`
+        }));
+        svg.appendChild(svgEl(`rect`, {
+          x: padL, y: y, width: bw, height: 18,
+          class: barCls
+        }));
+        svg.appendChild(svgEl(`text`, {
+          x: padL + bw + 8, y: y + 13,
+          class: lblCls
+        }, `${item.val.toFixed(2)}%`));
+      });
+    }
+
+    function selectOptCohort(key) {
+      currentOptCohort = key;
+      const map = { hossain: `opt-btn-hossain`, rajaDrop: `opt-btn-raja-drop`, rajaAug: `opt-btn-raja-aug` };
+      setGroupPressed([`opt-btn-hossain`, `opt-btn-raja-drop`, `opt-btn-raja-aug`], map[key]);
+      renderOptChart(key);
+    }
+
+    /* --- SECTION 4: CLINICAL STONE EXPLORER & AUDIT --- */
+    function updateStoneThreshold(key) {
+      const cfg = STONE_STATES[key] || STONE_STATES.all;
+      const sensEl = document.getElementById(`stone-sens-val`);
+      const sensNote = document.getElementById(`stone-sens-note`);
+      const fpEl = document.getElementById(`stone-fp-val`);
+      const fpNote = document.getElementById(`stone-fp-note`);
+      const aucEl = document.getElementById(`stone-auc-val`);
+      const aucNote = document.getElementById(`stone-auc-note`);
+
+      if (sensEl) sensEl.textContent = cfg.sens;
+      if (sensNote) sensNote.textContent = cfg.sensNote;
+      if (fpEl) fpEl.textContent = cfg.fp;
+      if (fpNote) fpNote.textContent = cfg.fpNote;
+      if (aucEl) aucEl.textContent = cfg.auc;
+      if (aucNote) aucNote.textContent = cfg.aucNote;
+
+      renderFrocBars(cfg.bars);
+    }
+
+    function renderFrocBars(bars) {
+      const svg = document.getElementById(`froc-chart-svg`);
+      if (!svg) return;
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+
+      const W = 460, H = 220;
+      const padL = 12, padR = 54, padT = 18, padB = 30;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      [0, 25, 50, 75, 100].forEach(function(t) {
+        const x = padL + (t / 100) * plotW;
+        svg.appendChild(svgEl(`line`, {
+          x1: x, x2: x, y1: padT, y2: padT + plotH,
+          class: t === 0 ? `baseline` : `gridline`
+        }));
+        svg.appendChild(svgEl(`text`, {
+          x: x, y: padT + plotH + 16,
+          'text-anchor': `middle`,
+          class: `axis-tick`
+        }, `${t}%`));
+      });
+
+      const step = plotH / bars.length;
+      bars.forEach(function(b, idx) {
+        const yTop = padT + idx * step + 4;
+        const barCls = b.cls === `story` ? `bar-story` : (b.cls === `compare` ? `bar-compare` : `bar-context`);
+        const lblCls = b.cls === `story` ? `label-story` : (b.cls === `compare` ? `label-compare` : `label-context`);
+        const bw = (b.val / 100) * plotW;
+
+        svg.appendChild(svgEl(`text`, { x: padL + 4, y: yTop + 10, class: `axis-tick` }, b.label));
+        svg.appendChild(svgEl(`rect`, {
+          x: padL, y: yTop + 16, width: plotW, height: 14,
+          style: `fill: var(--surface-container-high)`
+        }));
+        svg.appendChild(svgEl(`rect`, {
+          x: padL, y: yTop + 16, width: bw, height: 14,
+          class: barCls
+        }));
+        svg.appendChild(svgEl(`text`, {
+          x: padL + bw + 8, y: yTop + 27,
+          class: lblCls
+        }, `${b.val}%`));
+      });
+    }
+
+    function selectAudit(key) {
+      currentAudit = key;
+      const map = { nnmc_fp: `audit-btn-nnmc-fp`, uw_fp: `audit-btn-uw-fp`, uw_fn: `audit-btn-uw-fn` };
+      setGroupPressed([`audit-btn-nnmc-fp`, `audit-btn-uw-fp`, `audit-btn-uw-fn`], map[key]);
+
+      const data = AUDIT_DATA[key];
+      const subEl = document.getElementById(`audit-sub`);
+      const listEl = document.getElementById(`audit-list`);
+      if (!data || !listEl) return;
+
+      if (subEl) subEl.textContent = data.sub;
+      while (listEl.firstChild) listEl.removeChild(listEl.firstChild);
+
+      data.rows.forEach(function(r) {
+        const row = document.createElement(`div`);
+        row.className = r.primary ? `audit-row is-primary` : `audit-row`;
+
+        const nm = document.createElement(`span`);
+        nm.className = `audit-name`;
+        nm.textContent = r.name;
+
+        const ct = document.createElement(`span`);
+        ct.className = `audit-count`;
+        ct.textContent = r.count;
+
+        const track = document.createElement(`div`);
+        track.className = `audit-track`;
+
+        const fill = document.createElement(`div`);
+        fill.className = `audit-fill`;
+        fill.style.width = `${r.pct}%`;
+
+        track.appendChild(fill);
+        row.appendChild(nm);
+        row.appendChild(ct);
+        row.appendChild(track);
+        listEl.appendChild(row);
+      });
+    }
+
+    /* --- SECTION 5: SORTABLE STUDY LEDGER --- */
+    function renderStudies() {
+      const tbody = document.getElementById(`ledger-tbody`);
+      const chip = document.getElementById(`ledger-count-chip`);
+      if (!tbody) return;
+
+      const filtered = STUDIES.filter(function(st) {
+        if (currentFilter === `all`) return true;
+        return st.scope === currentFilter;
+      }).slice();
+
+      filtered.sort(function(a, b) {
+        const va = a[currentSortKey];
+        const vb = b[currentSortKey];
+        return currentSortDir === `asc` ? (va - vb) : (vb - va);
+      });
+
+      if (chip) chip.textContent = `Showing ${filtered.length} of ${STUDIES.length} studies`;
+      while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+
+      filtered.forEach(function(st) {
+        const tr = document.createElement(`tr`);
+        if (st.clinical) tr.className = `is-clinical`;
+
+        const tdStudy = document.createElement(`td`);
+        const spanAuthor = document.createElement(`span`);
+        spanAuthor.className = `study-title-cell`;
+        spanAuthor.textContent = st.authors;
+        const spanVenue = document.createElement(`span`);
+        spanVenue.className = `study-venue`;
+        spanVenue.textContent = st.venue;
+        tdStudy.appendChild(spanAuthor);
+        tdStudy.appendChild(spanVenue);
+
+        const tdData = document.createElement(`td`);
+        tdData.textContent = st.dataset;
+
+        const tdPipe = document.createElement(`td`);
+        tdPipe.textContent = st.pipeline;
+
+        const tdN = document.createElement(`td`);
+        tdN.className = `num`;
+        tdN.textContent = st.testLabel;
+
+        const tdMetric = document.createElement(`td`);
+        tdMetric.className = `num`;
+        tdMetric.textContent = st.metricLabel;
+
+        const tdCav = document.createElement(`td`);
+        tdCav.textContent = st.caveat;
+
+        tr.appendChild(tdStudy);
+        tr.appendChild(tdData);
+        tr.appendChild(tdPipe);
+        tr.appendChild(tdN);
+        tr.appendChild(tdMetric);
+        tr.appendChild(tdCav);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function filterStudies(scope) {
+      currentFilter = scope;
+      const map = { all: `flt-all`, multi: `flt-multi`, binary: `flt-binary` };
+      setGroupPressed([`flt-all`, `flt-multi`, `flt-binary`], map[scope]);
+      renderStudies();
+    }
+
+    function sortStudies(key) {
+      if (currentSortKey === key) {
+        currentSortDir = currentSortDir === `desc` ? `asc` : `desc`;
+      } else {
+        currentSortKey = key;
+        currentSortDir = `desc`;
+      }
+      const btnTest = document.getElementById(`sort-test`);
+      const btnAcc = document.getElementById(`sort-acc`);
+      if (btnTest) btnTest.setAttribute(`aria-sort`, currentSortKey === `testN` ? (currentSortDir === `asc` ? `ascending` : `descending`) : `none`);
+      if (btnAcc) btnAcc.setAttribute(`aria-sort`, currentSortKey === `metric` ? (currentSortDir === `asc` ? `ascending` : `descending`) : `none`);
+      renderStudies();
+    }
+
+    /* --- SCROLL REVEAL --- */
+    function initReveal() {
+      const sections = document.querySelectorAll(`.story-section`);
+      if (!(`IntersectionObserver` in window)) {
+        sections.forEach(function(s) { s.classList.add(`is-visible`); });
+        return;
+      }
+      const obs = new IntersectionObserver(function(entries) {
+        entries.forEach(function(entry) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add(`is-visible`);
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.1 });
+      sections.forEach(function(s) { obs.observe(s); });
+    }
+
+    /* --- BOOT --- */
+    document.addEventListener(`DOMContentLoaded`, function() {
+      renderClassChart(currentMetric);
+      selectPipeline(currentPipeline);
+      renderSegChart();
+      renderOptChart(currentOptCohort);
+      updateStoneThreshold(`all`);
+      selectAudit(currentAudit);
+      renderStudies();
+      initReveal();
+    });
+  </script>
+</body>
+</html>

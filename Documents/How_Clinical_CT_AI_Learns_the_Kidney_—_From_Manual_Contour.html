@@ -1,0 +1,2182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="figure">
+  <title>How Clinical CT AI Learns the Kidney — From Manual Contours to Foundation Scale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:ital,wght@0,400..900;1,400..900&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Roboto+Mono:wght@100..700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <style>
+    :root {
+      color-scheme: light;
+
+      /* Page and surfaces */
+      --background: #ffffff;
+      --surface-container-low: #f7f7f7;
+      --surface-container: #f2f2f2;
+      --surface-container-high: #ececec;
+
+      /* Ink */
+      --on-surface: #121212;
+      --on-surface-variant: #5f5f5f;
+
+      /* Rules */
+      --outline: #8a8a8a;
+      --outline-variant: #e3e3e3;
+
+      /* Accents */
+      --primary: #121212;
+      --on-primary: #ffffff;
+      --primary-container: #e8e8e8;
+      --on-primary-container: #121212;
+      --secondary: #1f5fa8;
+      --tertiary: #b43c0b;
+      --error: #b42318;
+      --on-error: #ffffff;
+
+      /* Data series */
+      --data-1: #e8590c;
+      --data-2: #2f6db5;
+      --data-3: #1b8a6b;
+      --data-4: #8e5bb5;
+      --data-context: #c4c4c4;
+
+      /* Fonts */
+      --font-headline: 'Schibsted Grotesk', sans-serif;
+      --font-body: 'Newsreader', serif;
+      --font-label: 'Roboto Mono', monospace;
+
+      /* Shape */
+      --rounded: 0.25rem;
+      --rounded-lg: 0;
+      --rounded-full: 0.25rem;
+
+      /* Style effects */
+      --ink-rule: 1px solid var(--on-surface);
+      --hairline: 1px solid var(--outline-variant);
+      --grid-dash: 2 3;
+      --story-stroke: 3px;
+      --compare-stroke: 2px;
+      --context-stroke: 1.4px;
+      --bar-height: 6px;
+      --highlight-1: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-1) 15%, var(--background)) 60%);
+      --highlight-2: linear-gradient(transparent 60%, color-mix(in srgb, var(--data-2) 15%, var(--background)) 60%);
+
+      /* Shared tokens */
+      --positive: #1b8a6b;
+      --warning: #b45309;
+      --focus: #1f5fa8;
+
+      /* Narrative Type Scale */
+      --display-size: clamp(2.35rem, 1.4rem + 3.8vw, 4.1rem);
+      --headline-size: clamp(1.65rem, 1.15rem + 1.8vw, 2.35rem);
+      --subhead-size: clamp(1.15rem, 1.05rem + 0.5vw, 1.4rem);
+      --body-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.15vw, 0.8125rem);
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    .page-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-xl);
+      padding: var(--space-xl) var(--space-lg) var(--space-3xl);
+      max-width: 1120px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography helpers */
+    .prose-col {
+      max-width: 66ch;
+    }
+    .kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--tertiary);
+      margin: 0 0 var(--space-sm);
+      display: block;
+    }
+    h1.display-title {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: var(--display-size);
+      line-height: 1.05;
+      letter-spacing: -0.025em;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+      max-width: 22ch;
+    }
+    .deck {
+      font-family: var(--font-body);
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(1.125rem, 1.02rem + 0.45vw, 1.35rem);
+      line-height: 1.48;
+      color: var(--on-surface-variant);
+      margin: 0 0 var(--space-lg);
+      max-width: 60ch;
+    }
+    .meta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-lg);
+      padding: var(--space-sm) 0 var(--space-lg);
+      border-bottom: var(--ink-rule);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    h2.section-heading {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: var(--headline-size);
+      line-height: 1.12;
+      letter-spacing: -0.02em;
+      margin: 0 0 var(--space-md);
+      color: var(--on-surface);
+      max-width: 30ch;
+    }
+    h3.sub-heading {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      margin: var(--space-lg) 0 var(--space-sm);
+      color: var(--on-surface);
+    }
+    p {
+      margin: 0 0 var(--space-md);
+    }
+
+    /* Color-keyed text highlights */
+    .hl-1 {
+      background: var(--highlight-1);
+      color: var(--tertiary);
+      font-weight: 500;
+      padding: 0 2px;
+    }
+    .hl-2 {
+      background: var(--highlight-2);
+      color: var(--secondary);
+      font-weight: 500;
+      padding: 0 2px;
+    }
+
+    /* Mono figures & labels */
+    .figure-value {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+    }
+    .mono-inline {
+      font-family: var(--font-label);
+      font-size: 0.88em;
+      font-variant-numeric: tabular-nums;
+    }
+    .chart-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: var(--subhead-size);
+      line-height: 1.25;
+      margin: 0 0 var(--space-xs);
+      color: var(--on-surface);
+    }
+    .chart-sub, .source {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+    .chart-sub {
+      margin-bottom: var(--space-md);
+    }
+    .source {
+      margin-top: var(--space-sm);
+      line-height: 1.5;
+    }
+
+    /* Ink-ruled stat blocks */
+    .stat-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+      gap: var(--space-lg);
+      margin-top: var(--space-md);
+    }
+    .stat {
+      border-top: var(--ink-rule);
+      padding-top: var(--space-sm);
+      border-radius: var(--rounded-lg);
+    }
+    .stat-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      display: block;
+      margin-bottom: var(--space-xs);
+    }
+    .stat-num {
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: clamp(1.6rem, 1.3rem + 1vw, 2.25rem);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+      color: var(--on-surface);
+      display: block;
+    }
+    .stat-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+      margin-top: var(--space-xs);
+      display: block;
+    }
+    .stat-delta.compare {
+      color: var(--secondary);
+    }
+    .stat-delta.neutral {
+      color: var(--on-surface-variant);
+    }
+    .stat-bar {
+      height: var(--bar-height);
+      background: var(--surface-container-high);
+      margin-top: var(--space-sm);
+      overflow: hidden;
+    }
+    .stat-bar > span {
+      display: block;
+      height: 100%;
+      background: var(--data-1);
+      transform-origin: left center;
+      transition: transform var(--dur-long) var(--ease-out);
+    }
+    .stat-bar.compare > span {
+      background: var(--data-2);
+    }
+
+    /* Section pacing */
+    section.chapter {
+      padding-top: var(--space-xl);
+      border-top: var(--hairline);
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--space-lg);
+    }
+    section.chapter:first-of-type {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    /* Figure breakouts */
+    .figure-block {
+      width: 100%;
+      margin: var(--space-sm) 0;
+      padding: var(--space-lg) 0;
+      border-top: var(--ink-rule);
+      border-bottom: var(--hairline);
+    }
+    .figure-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .figure-header-text {
+      max-width: 64ch;
+    }
+
+    /* Controls: buttons, tabs, selects */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      gap: var(--space-sm);
+    }
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .control-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+    }
+    .btn {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.875rem;
+      line-height: 1;
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline);
+      background: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover {
+      background: var(--surface-container-low);
+      border-color: var(--on-surface);
+    }
+    .btn.active, .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn.active:hover, .btn-primary:hover {
+      background: var(--on-surface-variant);
+      border-color: var(--on-surface-variant);
+    }
+    select.select-input {
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      min-height: 44px;
+      padding: 0 var(--space-xl) 0 var(--space-md);
+      border: 1px solid var(--outline);
+      border-radius: var(--rounded);
+      background: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+      appearance: none;
+      background-image: linear-gradient(45deg, transparent 50%, var(--on-surface) 50%), linear-gradient(135deg, var(--on-surface) 50%, transparent 50%);
+      background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+      background-size: 5px 5px, 5px 5px;
+      background-repeat: no-repeat;
+    }
+
+    /* Slider input */
+    .slider-wrap {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      min-height: 44px;
+    }
+    input[type="range"] {
+      accent-color: var(--data-1);
+      cursor: pointer;
+      min-width: 160px;
+      height: 24px;
+    }
+
+    /* Chart containers */
+    .chart-canvas {
+      width: 100%;
+      min-height: 360px;
+      position: relative;
+    }
+    .chart-canvas svg {
+      display: block;
+      width: 100%;
+      height: auto;
+      overflow: visible;
+    }
+
+    /* SVG chart classes matching Figure style */
+    .gridline {
+      stroke: var(--outline-variant);
+      stroke-width: 1;
+      stroke-dasharray: var(--grid-dash);
+    }
+    .baseline {
+      stroke: var(--on-surface);
+      stroke-width: 1;
+    }
+    .axis-tick {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      fill: var(--on-surface-variant);
+    }
+    .series-context {
+      stroke: var(--data-context);
+      stroke-width: var(--context-stroke);
+      fill: none;
+    }
+    .series-compare {
+      stroke: var(--data-2);
+      stroke-width: var(--compare-stroke);
+      fill: none;
+    }
+    .series-story {
+      stroke: var(--data-1);
+      stroke-width: var(--story-stroke);
+      fill: none;
+      stroke-linejoin: round;
+    }
+    .series-story-end {
+      fill: var(--data-1);
+    }
+    .label-story {
+      fill: var(--tertiary);
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: var(--label-size);
+    }
+    .label-compare {
+      fill: var(--secondary);
+      font-family: var(--font-label);
+      font-weight: 500;
+      font-size: var(--label-size);
+    }
+    .label-context {
+      fill: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-weight: 400;
+      font-size: var(--label-size);
+    }
+    .annotation-line {
+      stroke: var(--on-surface);
+      stroke-width: 1;
+    }
+
+    /* Interactive two-column explainer grid */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    /* Aside / methodology panel */
+    .methods-box {
+      background: var(--surface-container-low);
+      padding: var(--space-lg);
+      border-left: 2px solid var(--on-surface);
+    }
+    .methods-box h4 {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface);
+      margin: 0 0 var(--space-sm);
+    }
+    .methods-box p {
+      font-size: 0.96rem;
+      line-height: 1.55;
+      color: var(--on-surface-variant);
+      margin-bottom: var(--space-sm);
+    }
+    .methods-box p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+    table.data-table thead th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+      border-bottom: var(--ink-rule);
+    }
+    table.data-table thead th.num,
+    table.data-table tbody td.num {
+      text-align: right;
+      padding-right: 0;
+      padding-left: var(--space-md);
+    }
+    table.data-table tbody td {
+      padding: var(--space-sm) var(--space-md) var(--space-sm) 0;
+      border-bottom: var(--hairline);
+      vertical-align: top;
+    }
+    table.data-table tbody td.num {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    table.data-table tbody tr.focal-row td {
+      font-weight: 500;
+    }
+    table.data-table tbody tr.focal-row td:first-child {
+      color: var(--tertiary);
+    }
+    table.data-table tbody tr:hover td {
+      background: var(--surface-container-low);
+    }
+
+    /* Chips / tags */
+    .chip {
+      display: inline-block;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      background: var(--surface-container);
+      color: var(--on-surface-variant);
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded-full);
+    }
+    .chip.story {
+      background: color-mix(in srgb, var(--data-1) 14%, var(--background));
+      color: var(--tertiary);
+    }
+    .chip.compare {
+      background: color-mix(in srgb, var(--data-2) 14%, var(--background));
+      color: var(--secondary);
+    }
+
+    /* Collapsible details */
+    details.inline-detail {
+      border-top: var(--hairline);
+      border-bottom: var(--hairline);
+      padding: var(--space-sm) 0;
+    }
+    details.inline-detail summary {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.98rem;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      min-height: 44px;
+    }
+    details.inline-detail summary::-webkit-details-marker { display: none; }
+    details.inline-detail summary::after {
+      content: "+";
+      font-family: var(--font-label);
+      font-size: 1.1rem;
+      color: var(--on-surface-variant);
+    }
+    details.inline-detail[open] summary::after {
+      content: "−";
+    }
+    details.inline-detail .detail-body {
+      padding: var(--space-sm) 0 var(--space-md);
+      font-size: 0.96rem;
+      color: var(--on-surface-variant);
+    }
+
+    /* KiTS19 Interactive Simulator layout */
+    .sim-stage-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+      gap: var(--space-xl);
+      align-items: center;
+    }
+    .sim-svg-frame {
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      padding: var(--space-md);
+    }
+    .sim-svg-frame svg {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+    .step-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+    .step-btn {
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      min-height: 44px;
+      border: 1px solid var(--outline-variant);
+      border-left: 3px solid var(--outline-variant);
+      background: var(--background);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .step-btn:hover {
+      background: var(--surface-container-low);
+    }
+    .step-btn.active {
+      background: var(--surface-container-low);
+      border-left-color: var(--data-1);
+      border-color: var(--on-surface);
+      border-left-width: 3px;
+    }
+    .step-btn-title {
+      font-family: var(--font-headline);
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--on-surface);
+      display: block;
+    }
+    .step-btn-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Confusion matrix grid */
+    .cm-grid {
+      display: grid;
+      grid-template-columns: 92px repeat(4, minmax(0, 1fr));
+      gap: 2px;
+      margin-top: var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+    }
+    .cm-cell {
+      padding: var(--space-sm);
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+    }
+    .cm-head {
+      background: transparent;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      font-size: 0.72rem;
+      border-bottom: var(--ink-rule);
+    }
+    .cm-row-label {
+      background: transparent;
+      text-align: right;
+      color: var(--on-surface);
+      font-weight: 500;
+      padding-right: var(--space-sm);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .cm-diag {
+      background: color-mix(in srgb, var(--data-1) 18%, var(--background));
+      color: var(--tertiary);
+      font-weight: 500;
+    }
+    .cm-off-hi {
+      background: color-mix(in srgb, var(--data-2) 14%, var(--background));
+      color: var(--secondary);
+    }
+
+    /* Hover readout bar */
+    .readout-bar {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      padding: var(--space-xs) var(--space-sm);
+      border-left: 2px solid var(--data-1);
+      margin-top: var(--space-sm);
+      min-height: 2rem;
+      display: flex;
+      align-items: center;
+    }
+
+    /* Reveal animation */
+    .reveal {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out), transform var(--dur-long) var(--ease-out);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 820px) {
+      .split-grid,
+      .sim-stage-wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md) var(--space-md) var(--space-2xl);
+        gap: var(--space-lg);
+      }
+      .cm-grid {
+        grid-template-columns: 70px repeat(4, minmax(0, 1fr));
+      }
+      .figure-block {
+        padding: var(--space-md) 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .reveal {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- OPENING HEADER -->
+    <header class="prose-col">
+      <span class="kicker">Clinical CT AI · Research Synthesis</span>
+      <h1 class="display-title">How Clinical CT AI Learns the Kidney</h1>
+      <p class="deck">
+        Manual contouring of a single abdominal CT volume takes hours; scaling to thousands requires active learning. Across four foundational studies, a clear trajectory emerges—from 300 precisely delineated tumors to 8,448 multi-organ scans, and into the subtle boundary errors that still trip up models in external hospitals.
+      </p>
+      <div class="meta-strip">
+        <span>Studies synthesized: KiTS19 (2020) · Dhaka CT Kidney (2022) · AbdomenAtlas-8K (2023) · PKUFH 3D Cascade (2023)</span>
+        <span>Metrics: Sørenson Dice (DSC) · Normalized Surface Dice (NSD) · ROC-AUC</span>
+      </div>
+    </header>
+
+    <!-- HEADLINE STAT STRIP -->
+    <section aria-label="Key dataset and model benchmarks">
+      <div class="stat-row">
+        <div class="stat">
+          <span class="stat-label">KiTS19 manual agreement</span>
+          <span class="stat-num">0.983</span>
+          <span class="stat-delta">Kidney + tumor Dice (0.923 tumor only)</span>
+          <div class="stat-bar"><span style="transform: scaleX(0.983);"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">AbdomenAtlas-8K speedup</span>
+          <span class="stat-num">533×</span>
+          <span class="stat-delta">30.8 years compressed to 3 weeks (8,448 CTs)</span>
+          <div class="stat-bar"><span style="transform: scaleX(0.95);"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Swin Transformer (2D CT)</span>
+          <span class="stat-num">99.30%</span>
+          <span class="stat-delta compare">Accuracy on 12,446 Dhaka CT images (413K params)</span>
+          <div class="stat-bar compare"><span style="transform: scaleX(0.993);"></span></div>
+        </div>
+        <div class="stat">
+          <span class="stat-label">3D ResNet-10 (≥ 5 mm mass)</span>
+          <span class="stat-num">91.97%</span>
+          <span class="stat-delta neutral">Test accuracy across AML, Cystic, Solid</span>
+          <div class="stat-bar"><span style="transform: scaleX(0.92);"></span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: SCALE LANDSCAPE -->
+    <section class="chapter reveal" aria-labelledby="sec-scale">
+      <div class="prose-col">
+        <span class="kicker">01 · The Scale Bottleneck</span>
+        <h2 class="section-heading" id="sec-scale">AbdomenAtlas-8K scaled public multi-organ CT labels 15× by unifying partial datasets</h2>
+        <p>
+          Training clinical segmentation models has historically been constrained by the labor of voxel-level annotation. At an average pace of 30 to 60 minutes per organ per 3D CT volume, annotating eight abdominal structures across 8,000 scans would occupy an experienced radiologist for 1,600 workweeks—roughly 30.8 years. As a result, benchmark repositories remained fragmented: <span class="hl-2">KiTS19</span> released 300 late-arterial kidney tumor cases, LiTS focused on 201 liver scans, and AbdomenCT-1K covered four organs across 1,112 volumes.
+        </p>
+        <p>
+          By assembling 16 partially labeled public datasets from more than 26 hospitals worldwide and resolving missing organ masks through human-in-the-loop active learning, <span class="hl-1">AbdomenAtlas-8K</span> reached 8,448 fully annotated CT volumes (3.2 million slices, over 60.6 billion annotated voxels compared to 4.3 billion across prior public sets).
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="figure-header">
+          <div class="figure-header-text">
+            <h3 class="chart-title">Public abdominal CT segmentation datasets by volume count</h3>
+            <p class="chart-sub">Number of annotated 3D CT volumes and organ classes covered per dataset</p>
+          </div>
+          <div class="control-bar" role="group" aria-label="Dataset chart metric">
+            <button type="button" class="btn active" id="btn-ds-total" onclick="setDatasetView('total')">Total CT volumes</button>
+            <button type="button" class="btn" id="btn-ds-aa" onclick="setDatasetView('contributed')">Used in AbdomenAtlas-8K</button>
+            <button type="button" class="btn" id="btn-ds-organs" onclick="setDatasetView('organs')">Organ classes labeled</button>
+          </div>
+        </div>
+        <div class="chart-canvas" id="chart-datasets" style="min-height: 390px;"></div>
+        <div class="readout-bar" id="readout-datasets">Select or hover over a dataset bar to inspect source countries, organ count, and contribution to AbdomenAtlas-8K.</div>
+        <p class="source">Source: Qu et al. (2023), AbdomenAtlas-8K Table 3 &amp; Figure 1; Heller et al. (2020), KiTS19. Note: 5,195 masks initially released publicly out of 8,448 total annotated volumes.</p>
+      </div>
+    </section>
+
+    <!-- SECTION 2: KITS19 GROUND TRUTH & PROTOCOL CONSISTENCY -->
+    <section class="chapter reveal" aria-labelledby="sec-groundtruth">
+      <div class="prose-col">
+        <span class="kicker">02 · Anatomy &amp; Ground Truth</span>
+        <h2 class="section-heading" id="sec-groundtruth">How radiodensity thresholds and hilum rules define every ground-truth voxel</h2>
+        <p>
+          Even within a single organ, "the kidney" is not a self-evident mask. In the KiTS19 cohort—drawn from 544 nephrectomy patients at the University of Minnesota and narrowed to 300 cases with late-arterial CT and no tumor thrombus—medical students under urologic oncology supervision drew freehand contours on roughly 50 subsampled transverse slices per patient. Because renal parenchyma, tumors, and cysts are markedly denser (<span class="mono-inline">&gt; 0 HU</span>) than surrounding perinephric fat (<span class="mono-inline">&lt; −90 HU</span>), a filtered Hounsfield Unit cutoff (<span class="mono-inline">−30.0 HU</span> after a 3×3 mean filter, or <span class="mono-inline">0 HU</span> with a 7×7 median filter on noisy cyst-free scans) cleanly separated tissue from fat.
+        </p>
+        <p>
+          The hardest boundary sits at the renal hilum, where bright ureters and renal vessels interleave with parenchyma. Rather than forcing error-prone manual tracing inside the hilum, KiTS19 computed the convex hull defect spanning the hilar concavity and included those intra-hilar structures under the kidney label, while excluding excess sinus fat via the HU threshold. By contrast, Peking University First Hospital (PKUFH) labeled everything inside the outer renal margin—including the renal sinus—as kidney. When Zhao et al. tested their 3D U-Net on KiTS21, they had to manually reconcile KiTS kidney labels to match their local sinus rule.
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="figure-header">
+          <div class="figure-header-text">
+            <h3 class="chart-title">Interactive anatomical walkthrough: KiTS19 mask pipeline vs. PKUFH sinus protocol</h3>
+            <p class="chart-sub">Step through the 4 ground-truth stages and compare how sinus fat definitions alter boundary masks</p>
+          </div>
+          <div class="control-bar">
+            <div class="control-group">
+              <span class="control-label">Annotation protocol</span>
+              <div class="control-bar">
+                <button type="button" class="btn active" id="btn-proto-kits" onclick="setProtocol('kits')">KiTS19 / KiTS21 (HU-thresholded sinus)</button>
+                <button type="button" class="btn" id="btn-proto-pkufh" onclick="setProtocol('pkufh')">PKUFH (Entire outer margin + sinus)</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="sim-stage-wrap">
+          <div class="sim-svg-frame">
+            <svg id="svg-kits-sim" viewBox="0 0 460 360" role="img" aria-label="Cross-sectional kidney CT segmentation diagram"></svg>
+            <div class="control-bar" style="margin-top: var(--space-md); justify-content: space-between;">
+              <div class="control-group">
+                <label class="control-label" for="slider-hu">HU threshold cutoff: <span class="figure-value" id="val-hu">−30 HU</span></label>
+                <div class="slider-wrap">
+                  <input type="range" id="slider-hu" min="-90" max="20" step="5" value="-30" oninput="setHuCutoff(this.value)">
+                </div>
+              </div>
+              <span class="chip story" id="sim-stage-chip">Stage 4 · Final Partition</span>
+            </div>
+          </div>
+
+          <div>
+            <div class="step-list" role="tablist" aria-label="KiTS19 pipeline steps">
+              <button type="button" class="step-btn" id="step-btn-1" onclick="setSimStep(1)">
+                <span class="step-btn-title">1. Freehand outer contour (∂A) &amp; tumor interface (∂C)</span>
+                <span class="step-btn-meta">Excludes bright hilar vessels via concavity; separates tumor from parenchyma</span>
+              </button>
+              <button type="button" class="step-btn" id="step-btn-2" onclick="setSimStep(2)">
+                <span class="step-btn-title">2. Radiodensity filter &amp; HU threshold (S_j)</span>
+                <span class="step-btn-meta">3×3 mean filter + −30 HU removes perinephric &amp; sinus fat (&lt; −90 HU)</span>
+              </button>
+              <button type="button" class="step-btn" id="step-btn-3" onclick="setSimStep(3)">
+                <span class="step-btn-title">3. OpenCV convexHull &amp; hilum defect fill (H_j)</span>
+                <span class="step-btn-meta">Spans hilar concavity to absorb intra-hilar vessels unambiguously</span>
+              </button>
+              <button type="button" class="step-btn active" id="step-btn-4" onclick="setSimStep(4)">
+                <span class="step-btn-title">4. Final partition &amp; centroid contour interpolation</span>
+                <span class="step-btn-meta">Computes Background (B), Kidney (K), Tumor (T); interpolates skipped slices (D_max = 20)</span>
+              </button>
+            </div>
+
+            <div class="methods-box" style="margin-top: var(--space-md);" id="sim-explanation">
+              <h4>Stage 4 · Final Ground-Truth Partition</h4>
+              <p>
+                Intersecting the manual contours with the HU threshold yields Strict Kidney and True Tumor, while the heuristic convex-hull line closes the hilum. Across 30 re-annotated KiTS19 cases, this pipeline reached a manual mean Dice of <strong>0.983</strong> for Kidney + Tumor and <strong>0.923</strong> for Tumor Only.
+              </p>
+            </div>
+          </div>
+        </div>
+        <p class="source">Source: Heller et al. (2020), Section 2.3 &amp; Table 1; Zhao et al. (2023), Sections 2.4–2.5. Diagram is a schematic representation of the axial CT geometry described in KiTS19 Figures 1–2.</p>
+      </div>
+
+      <details class="inline-detail prose-col">
+        <summary>KiTS19 clinical context schema: 40+ surgical, pathology, and renal function variables</summary>
+        <div class="detail-body">
+          Beyond imaging masks (<span class="mono-inline">imaging.nii.gz</span> and <span class="mono-inline">segmentation.nii.gz</span>), each KiTS19 case pairs anatomy with structured EMR records: demographics, BMI, 19 comorbidity flags, smoking/alcohol history, surgical approach (open, laparoscopic, robotic; transperitoneal vs. retroperitoneal; partial vs. radical nephrectomy), warm ischemia time, estimated blood loss, Clavien-Dindo complication grade, WHO ISUP tumor grade, 12 histologic subtypes (clear cell RCC, papillary, chromophobe, oncocytoma, AML, etc.), resection margin status, pre- and post-operative eGFR trajectories, and survival follow-up.
+        </div>
+      </details>
+    </section>
+
+    <!-- SECTION 3: ACTIVE LEARNING & ATTENTION MAPS -->
+    <section class="chapter reveal" aria-labelledby="sec-active">
+      <div class="prose-col">
+        <span class="kicker">03 · Active Learning at Scale</span>
+        <h2 class="section-heading" id="sec-active">How three disagreeing AI models spotlight the 5% of scans humans must fix</h2>
+        <p>
+          Relying on a single pretrained model to pseudo-label thousands of scans creates architectural bias: in TotalSegmentator, labels generated solely by nnU-Net systematically favor nnU-Net in downstream benchmarks. To avoid this trap, AbdomenAtlas-8K combined predictions from three distinct architectures—<span class="mono-inline">Swin UNETR</span>, <span class="mono-inline">nnU-Net</span>, and <span class="mono-inline">U-Net</span>—and fused three voxel-level error signals into a 3D attention map:
+        </p>
+        <p>
+          <span class="hl-1">Inconsistency</span> (standard deviation across the three models), <span class="hl-2">Uncertainty</span> (mean prediction entropy), and <strong>Overlap</strong> (voxels exceeding 0.5 probability for multiple organs simultaneously). Across 5,195 partially labeled volumes, only the top 5% exhibited large cumulative attention sizes. Prioritizing those roughly 400 outlier scans for a senior radiologist (15 minutes per scan, 12.5 days) plus 8.5 days of GPU compute reduced total annotation time from 30.8 years to three weeks.
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="figure-header">
+          <div class="figure-header-text">
+            <h3 class="chart-title">Attention map error detection &amp; active-learning Dice gains across organs</h3>
+            <p class="chart-sub">Evaluated externally on 1,000 unseen Johns Hopkins Hospital (JHH) CT volumes</p>
+          </div>
+          <div class="control-bar" role="group" aria-label="AbdomenAtlas metric mode">
+            <button type="button" class="btn active" id="btn-aa-detect" onclick="setAaMode('detect')">Error detection (Sens. &amp; Prec.)</button>
+            <button type="button" class="btn" id="btn-aa-gain" onclick="setAaMode('gain')">Active learning gain (Step 0 → 2)</button>
+            <button type="button" class="btn" id="btn-aa-gen" onclick="setAaMode('gen')">Public vs. Private JHH benchmark</button>
+          </div>
+        </div>
+        <div class="chart-canvas" id="chart-abdomenatlas" style="min-height: 360px;"></div>
+        <div class="readout-bar" id="readout-aa">Hover over any organ or model to inspect exact Dice, NSD, Sensitivity, and Precision values on the unseen JHH cohort.</div>
+        <p class="source">Source: Qu et al. (2023), Table 1 (1,000 JHH volumes), Table 2 (JHH N = 5,282 benchmark), and Appendix Table 5 (Step #1 and Step #2 revisions). Note: Gallbladder Step #2 mDSC omitted due to source OCR truncation.</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="methods-box">
+          <h4>Reader Study: Manual Time Per Organ</h4>
+          <p>
+            Two radiologists with 3+ years of experience timed conventional voxel-by-voxel annotation across the eight target structures (Table 4): Liver (<span class="mono-inline">40 min</span>), Stomach (<span class="mono-inline">32 min</span>), Spleen (<span class="mono-inline">29 min</span>), Postcava IVC (<span class="mono-inline">28 min</span>), Right Kidney (<span class="mono-inline">27 min</span>), Left Kidney (<span class="mono-inline">24 min</span>), Aorta (<span class="mono-inline">21 min</span>), Pancreas (<span class="mono-inline">19 min</span>), and Gallbladder (<span class="mono-inline">10 min</span>)—totaling nearly four hours per scan.
+          </p>
+        </div>
+        <div class="methods-box">
+          <h4>Label Priority Hierarchy</h4>
+          <p>
+            During reassembly, original expert labels from public datasets take highest priority, followed by radiologist-revised pseudo-labels, with raw AI pseudo-labels assigned lowest priority. On 17 BTCV volumes, pairwise Dice between AI predictions and two independent doctors consistently equaled or exceeded inter-doctor agreement.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: 2D CT KIDNEY CLASSIFICATION & GRADCAM -->
+    <section class="chapter reveal" aria-labelledby="sec-classification">
+      <div class="prose-col">
+        <span class="kicker">04 · Vision Transformers vs. CNNs</span>
+        <h2 class="section-heading" id="sec-classification">Swin Transformer reaches 99.30% accuracy with 35× fewer parameters than VGG16</h2>
+        <p>
+          Classifying kidney findings—<strong>Normal</strong>, <strong>Cyst</strong>, <strong>Stone</strong>, and <strong>Tumor</strong>—cannot be solved by pixel intensity histograms alone. Exploratory analysis of 12,446 whole-abdomen and urogram CT slices collected in Dhaka, Bangladesh (5,077 normal, 3,709 cyst, 2,283 tumor, 1,377 stone) revealed overlapping channel color means and standard deviations across all four diagnoses.
+        </p>
+        <p>
+          Trained on balanced 1,300-image class subsets with 10-fold cross-validation, <span class="hl-1">Swin Transformer</span> achieved 99.30% accuracy and a perfect 1.000 tumor recall using only 412,788 parameters—outperforming <span class="hl-2">VGG16</span> (98.20%, 14.75M parameters) and Compact Convolutional Transformer (96.54%, 407K parameters). By contrast, ResNet50 (73.80%) and Inception v3 (61.60%) suffered severe recall collapses on renal tumors (0.295 for Inception v3) and stones (0.462).
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="figure-header">
+          <div class="figure-header-text">
+            <h3 class="chart-title">Six-model benchmark on the Dhaka CT Kidney Dataset (n = 5,200 balanced)</h3>
+            <p class="chart-sub">Compare overall accuracy, parameter efficiency, and per-pathology F1 / Recall / Precision</p>
+          </div>
+          <div class="control-bar">
+            <div class="control-group">
+              <span class="control-label">View</span>
+              <div class="control-bar">
+                <button type="button" class="btn active" id="btn-clf-overall" onclick="setClfView('overall')">Overall accuracy &amp; params</button>
+                <button type="button" class="btn" id="btn-clf-class" onclick="setClfView('byclass')">By pathology class</button>
+              </div>
+            </div>
+            <div class="control-group" id="clf-class-filter-wrap" style="display: none;">
+              <label class="control-label" for="select-pathology">Pathology class</label>
+              <select id="select-pathology" class="select-input" onchange="updateClfChart()">
+                <option value="Tumor">Tumor (RCC)</option>
+                <option value="Stone">Stone</option>
+                <option value="Cyst">Cyst</option>
+                <option value="Normal">Normal</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="chart-canvas" id="chart-dhaka" style="min-height: 340px;"></div>
+        <div class="readout-bar" id="readout-dhaka">Hover over a model bar or point to inspect Precision, Recall, F1, AUC, and trainable parameter count.</div>
+        <p class="source">Source: Islam et al. (2022), Scientific Reports, Tables 1–2. Balanced evaluation across 1,300 images per class (80/20 train-test split, 10-fold CV).</p>
+      </div>
+
+      <div class="split-grid">
+        <div class="prose-col">
+          <h3 class="sub-heading">GradCAM explains why VGG16 beats ResNet50 and Inception v3</h3>
+          <p>
+            High test accuracy is insufficient if a network relies on spurious background cues. Using Gradient-weighted Class Activation Mapping (GradCAM) on the final convolutional layers, Islam et al. showed that VGG16 localized tightly onto high-level focal pathology (e.g., the stone or cyst margin itself). Meanwhile, ResNet50 and Inception v3 dispersed activation across surrounding non-renal tissue—explaining why both frequently misclassified malignant tumors and stones as normal kidneys.
+          </p>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table" aria-label="CNN and Vision Transformer summary">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Type</th>
+                <th class="num">Params</th>
+                <th class="num">Acc (%)</th>
+                <th class="num">Tumor R</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="focal-row">
+                <td>Swin Transformer</td>
+                <td><span class="chip story">ViT</span></td>
+                <td class="num">0.41M</td>
+                <td class="num">99.30</td>
+                <td class="num">1.000</td>
+              </tr>
+              <tr>
+                <td>VGG16</td>
+                <td><span class="chip compare">CNN</span></td>
+                <td class="num">14.75M</td>
+                <td class="num">98.20</td>
+                <td class="num">0.996</td>
+              </tr>
+              <tr>
+                <td>CCT</td>
+                <td><span class="chip">ViT</span></td>
+                <td class="num">0.41M</td>
+                <td class="num">96.54</td>
+                <td class="num">0.964</td>
+              </tr>
+              <tr>
+                <td>EANet</td>
+                <td><span class="chip">ViT</span></td>
+                <td class="num">0.60M</td>
+                <td class="num">77.02</td>
+                <td class="num">0.777</td>
+              </tr>
+              <tr>
+                <td>ResNet50</td>
+                <td><span class="chip">CNN</span></td>
+                <td class="num">23.72M</td>
+                <td class="num">73.80</td>
+                <td class="num">0.827</td>
+              </tr>
+              <tr>
+                <td>Inception v3</td>
+                <td><span class="chip">CNN</span></td>
+                <td class="num">22.33M</td>
+                <td class="num">61.60</td>
+                <td class="num">0.295</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: 3D CASCADED PIPELINE & EXTERNAL REALITY CHECK -->
+    <section class="chapter reveal" aria-labelledby="sec-3d">
+      <div class="prose-col">
+        <span class="kicker">05 · 3D Clinical Reality Check</span>
+        <h2 class="section-heading" id="sec-3d">Cascaded 3D pipelines work locally, but cross-dataset protocols and tumor false positives expose fragility</h2>
+        <p>
+          Slice-level 2D classification does not localize lesions in 3D surgical space. At Peking University First Hospital (PKUFH), Zhao et al. built a two-stage 3D U-Net cascade plus 3D ResNet-10 classifier across 610 contrast-enhanced CT series from 490 patients (strictly split at the patient level: 487 train, 58 validation, 65 test) with an additional 81-patient external cohort and 300 KiTS21 volumes. First, <span class="mono-inline">3D U-Net 1</span> segments bilateral kidneys (<span class="mono-inline">0.99</span> test DSC). Next, cropping to the kidney ROI allows <span class="mono-inline">3D U-Net 2</span> to segment focal renal masses (<span class="mono-inline">0.75</span> left, <span class="mono-inline">0.83</span> right test DSC)—outperforming a single-stage simultaneous model.
+        </p>
+        <p>
+          Finally, <span class="mono-inline">3D ResNet-10</span> classifies detected masses into <strong>Angiomyolipoma (AML)</strong>, <strong>Cystic</strong>, or <strong>Solid</strong> lesions. Performance depends sharply on lesion diameter: test accuracy rises from <span class="mono-inline">86.05%</span> for tiny lesions under 5 mm to <span class="hl-1">91.97% for masses ≥ 5 mm</span> (AUCs: AML <span class="mono-inline">1.00</span>, Cystic <span class="mono-inline">0.98</span>, Solid <span class="mono-inline">0.99</span>), dropping to <span class="hl-2">84.33%</span> on the external cohort. Meanwhile, AbdomenAtlas-8K revealed a sobering limitation for automated tumor pseudo-labeling: on 392 tumor-free JHH scans, AI models produced 161 false-positive kidney tumor masks across 37 scans—a <span class="mono-inline">9.4%</span> patient-level false-positive rate, nearly triple in venous phase (<span class="mono-inline">11.83%</span>) compared to arterial phase (<span class="mono-inline">4.6%</span>).
+        </p>
+      </div>
+
+      <div class="figure-block">
+        <div class="figure-header">
+          <div class="figure-header-text">
+            <h3 class="chart-title">Generalization drop-off across cohorts &amp; lesion size stratification</h3>
+            <p class="chart-sub">Segmentation Dice from internal training to unseen KiTS21, plus 3D ResNet-10 confusion matrices by diameter</p>
+          </div>
+          <div class="control-bar">
+            <button type="button" class="btn active" id="btn-pk-seg" onclick="setPkView('seg')">3D U-Net Dice across cohorts</button>
+            <button type="button" class="btn" id="btn-pk-cm" onclick="setPkView('cm')">3D ResNet-10 confusion (&lt;5 vs ≥5 mm)</button>
+            <button type="button" class="btn" id="btn-pk-fpr" onclick="setPkView('fpr')">Tumor pseudo-label FPR (JHH)</button>
+          </div>
+        </div>
+
+        <div id="pk-panel-seg">
+          <div class="chart-canvas" id="chart-pkufh" style="min-height: 340px;"></div>
+          <div class="readout-bar" id="readout-pkufh">Hover over a cohort point to see kidney vs. renal mass Dice trajectories and external Hausdorff distances.</div>
+        </div>
+
+        <div id="pk-panel-cm" style="display: none;">
+          <div class="split-grid">
+            <div>
+              <h4 class="chart-title" style="font-size: 1rem;">Masses ≥ 5 mm · Test Accuracy 91.97%</h4>
+              <p class="chart-sub">AUCs: AML 1.00 · Cystic 0.98 · Solid 0.99 (Zhao et al. Table 3)</p>
+              <div class="cm-grid" role="table" aria-label="Confusion matrix for masses 5mm or larger">
+                <div class="cm-cell cm-head">True \ Pred</div>
+                <div class="cm-cell cm-head">pAML</div>
+                <div class="cm-cell cm-head">pCystic</div>
+                <div class="cm-cell cm-head">pSolid</div>
+                <div class="cm-cell cm-head">pUnk</div>
+
+                <div class="cm-cell cm-row-label">AML</div>
+                <div class="cm-cell cm-diag">16</div>
+                <div class="cm-cell">1</div>
+                <div class="cm-cell">0</div>
+                <div class="cm-cell">0</div>
+
+                <div class="cm-cell cm-row-label">Cystic</div>
+                <div class="cm-cell">0</div>
+                <div class="cm-cell cm-diag">74</div>
+                <div class="cm-cell">2</div>
+                <div class="cm-cell">1</div>
+
+                <div class="cm-cell cm-row-label">Solid</div>
+                <div class="cm-cell">0</div>
+                <div class="cm-cell cm-off-hi">7</div>
+                <div class="cm-cell cm-diag">36</div>
+                <div class="cm-cell">0</div>
+              </div>
+              <p class="source">Most misclassified solid masses (7 predicted cystic) were large tumors exhibiting cystoid degeneration and necrosis.</p>
+            </div>
+
+            <div>
+              <h4 class="chart-title" style="font-size: 1rem;">Masses &lt; 5 mm · Test Accuracy 86.05%</h4>
+              <p class="chart-sub">Small lesions often lack sufficient CT spatial features (Zhao et al. Table 3)</p>
+              <div class="cm-grid" role="table" aria-label="Confusion matrix for masses smaller than 5mm">
+                <div class="cm-cell cm-head">True \ Pred</div>
+                <div class="cm-cell cm-head">pAML</div>
+                <div class="cm-cell cm-head">pCystic</div>
+                <div class="cm-cell cm-head">pSolid</div>
+                <div class="cm-cell cm-head">pUnk</div>
+
+                <div class="cm-cell cm-row-label">AML</div>
+                <div class="cm-cell cm-diag">2</div>
+                <div class="cm-cell cm-off-hi">5</div>
+                <div class="cm-cell">0</div>
+                <div class="cm-cell">0</div>
+
+                <div class="cm-cell cm-row-label">Cystic</div>
+                <div class="cm-cell">1</div>
+                <div class="cm-cell cm-diag">35</div>
+                <div class="cm-cell">0</div>
+                <div class="cm-cell">0</div>
+              </div>
+              <div class="methods-box" style="margin-top: var(--space-md);">
+                <h4>Segmentation Drives Classification</h4>
+                <p>
+                  In external validation (n = 81 patients, 427 lesions), segmentation Dice for masses ≥ 5 mm correlated positively with classification accuracy (<span class="mono-inline">r = 0.209, P &lt; 0.05</span>). Solid masses segmented more accurately than cystic masses and AMLs.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="pk-panel-fpr" style="display: none;">
+          <div class="chart-canvas" id="chart-fpr" style="min-height: 300px;"></div>
+          <div class="readout-bar" id="readout-fpr">392 tumor-free JHH CT volumes tested: 37 volumes triggered 161 false-positive kidney tumor predictions (9.4% overall FPR).</div>
+        </div>
+
+        <p class="source">Source: Zhao et al. (2023), Tables 1–3 &amp; Sections 3.2–3.4; Qu et al. (2023), Section 5 Limitation.</p>
+      </div>
+    </section>
+
+    <!-- SYNTHESIS & SOURCES -->
+    <section class="chapter reveal" aria-labelledby="sec-synthesis">
+      <div class="prose-col">
+        <span class="kicker">06 · Takeaways &amp; Source Ledger</span>
+        <h2 class="section-heading" id="sec-synthesis">Three lessons for building trustworthy renal CT AI</h2>
+        <p>
+          Taken together, these four studies trace the maturation of medical imaging AI from bespoke manual datasets to foundation-scale annotation. First, <strong>ground-truth definitions are never neutral</strong>: a single institutional rule—such as including or excluding renal sinus fat—directly shifts external Dice scores even when kidney localization itself nears perfection (<span class="mono-inline">0.96–0.99</span>). Second, <strong>ensemble disagreement beats single-model scaling</strong>: pairing Swin UNETR, nnU-Net, and U-Net prevents architectural bias while guiding scarce radiologist hours to the 5% of volumes that truly need human correction. Third, <strong>detection and classification still hinge on scale, phase, and interpretability</strong>: Swin Transformer and GradCAM-verified VGG16 excel on curated 2D slices, while 3D clinical deployment demands arterial-phase sensitivity, biopsy-linked pathology, and synthetic or expert-verified tumor masks to curb false positives.
+        </p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" aria-label="Primary source studies">
+          <thead>
+            <tr>
+              <th>Study</th>
+              <th>Primary Contribution</th>
+              <th class="num">Dataset Scale</th>
+              <th class="num">Headline Metric</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Heller et al. (2020) · KiTS19</td>
+              <td>Late-arterial kidney tumor segmentation + 40+ clinical EMR variables; HU threshold &amp; hilum fill protocol</td>
+              <td class="num">300 CTs (210 pub)</td>
+              <td class="num">0.983 / 0.923 Dice</td>
+            </tr>
+            <tr>
+              <td>Islam et al. (2022) · Dhaka CT</td>
+              <td>4-class CT classification (Normal, Cyst, Stone, Tumor); ViT vs. CNN benchmark + GradCAM audit</td>
+              <td class="num">12,446 slices</td>
+              <td class="num">99.30% Acc (Swin)</td>
+            </tr>
+            <tr class="focal-row">
+              <td>Qu et al. (2023) · AbdomenAtlas-8K</td>
+              <td>3-model active learning attention maps compressing 30.8 yrs of 8-organ CT annotation into 3 weeks</td>
+              <td class="num">8,448 CTs (3.2M sl.)</td>
+              <td class="num">533× speedup</td>
+            </tr>
+            <tr>
+              <td>Zhao et al. (2023) · PKUFH</td>
+              <td>Cascaded 3D U-Net + 3D ResNet-10 for bilateral kidneys &amp; AML/Cystic/Solid masses + KiTS21 test</td>
+              <td class="num">610 + 81 + 300 CTs</td>
+              <td class="num">91.97% Acc (≥5mm)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    /* =========================================================
+       DATA DEFINITIONS (100% grounded in source excerpts)
+       ========================================================= */
+    const datasetCatalog = [
+      { name: `AbdomenAtlas-8K`, total: 8448, contributed: 5195, organs: 8, countries: `26+ hospitals worldwide`, focal: true },
+      { name: `FLARE 23`, total: 4000, contributed: 2200, organs: 13, countries: `30 centers`, focal: false },
+      { name: `Abdominal Trauma Det.`, total: 3147, contributed: 0, organs: 5, countries: `23 centers`, focal: false },
+      { name: `TotalSegmentator`, total: 1204, contributed: 0, organs: 104, countries: `Switzerland`, focal: false },
+      { name: `AbdomenCT-1K`, total: 1112, contributed: 1000, organs: 4, countries: `DE, NL, CA, FR, IL, US, CN`, focal: false },
+      { name: `MSD CT Tasks`, total: 947, contributed: 945, organs: 9, countries: `United States`, focal: false },
+      { name: `AMOS22`, total: 500, contributed: 200, organs: 15, countries: `China`, focal: false },
+      { name: `KiTS19`, total: 300, contributed: 300, organs: 2, countries: `United States (UMN)`, compare: true },
+      { name: `LiTS`, total: 201, contributed: 131, organs: 1, countries: `DE, NL, CA, FR, IL`, focal: false },
+      { name: `WORD`, total: 150, contributed: 120, organs: 16, countries: `China`, focal: false },
+      { name: `CT-ORG`, total: 140, contributed: 140, organs: 5, countries: `DE, NL, CA, FR, IL, US`, focal: false },
+      { name: `Pancreas-CT`, total: 82, contributed: 42, organs: 1, countries: `United States`, focal: false },
+      { name: `BTCV`, total: 50, contributed: 47, organs: 12, countries: `United States`, focal: false },
+      { name: `CHAOS`, total: 40, contributed: 20, organs: 4, countries: `Turkey`, focal: false }
+    ];
+
+    const aaOrgans = [
+      { organ: `Right Kidney`, sens: 0.93, prec: 0.90, b0: 91.9, s1: 92.1, s2: 92.5, focal: true },
+      { organ: `Left Kidney`, sens: 0.92, prec: 0.85, b0: 90.8, s1: 91.0, s2: 91.5, focal: true },
+      { organ: `Aorta`, sens: 0.98, prec: 0.82, b0: 72.3, s1: 82.9, s2: 83.7, focal: false },
+      { organ: `Postcava (IVC)`, sens: 0.98, prec: 0.75, b0: 76.1, s1: 77.2, s2: 78.6, focal: false },
+      { organ: `Spleen`, sens: 0.91, prec: 0.68, b0: 94.0, s1: 94.1, s2: 94.7, focal: false },
+      { organ: `Liver`, sens: 0.74, prec: 0.88, b0: 95.5, s1: 95.7, s2: 95.8, focal: false },
+      { organ: `Stomach`, sens: 0.98, prec: 0.85, b0: 91.5, s1: 91.9, s2: 92.4, focal: false },
+      { organ: `Pancreas`, sens: 0.90, prec: 0.91, b0: 79.4, s1: 80.1, s2: 79.2, focal: false },
+      { organ: `Gallbladder`, sens: 0.99, prec: 0.67, b0: 82.4, s1: 79.8, s2: null, focal: false }
+    ];
+
+    const aaBenchmark = [
+      { model: `U-Net`, jhhDsc: 84.8, aaDsc: 87.3, jhhNsd: 64.2, aaNsd: 61.0 },
+      { model: `SegResNet`, jhhDsc: 87.6, aaDsc: 87.0, jhhNsd: 64.9, aaNsd: 60.4 },
+      { model: `UNETR`, jhhDsc: 78.6, aaDsc: 86.6, jhhNsd: 53.9, aaNsd: 59.5 },
+      { model: `SwinUNETR`, jhhDsc: 84.8, aaDsc: 86.5, jhhNsd: 66.5, aaNsd: 60.8 }
+    ];
+
+    const dhakaModels = [
+      {
+        name: `Swin Transformer`, family: `ViT`, acc: 99.30, paramsM: 0.413, focal: true,
+        classes: {
+          Cyst:   { p: 0.996, r: 0.996, f1: 0.996, auc: 0.99993 },
+          Normal: { p: 0.996, r: 0.981, f1: 0.988, auc: 0.99980 },
+          Stone:  { p: 0.981, r: 0.989, f1: 0.985, auc: 0.99975 },
+          Tumor:  { p: 0.993, r: 1.000, f1: 0.996, auc: 1.00000 }
+        }
+      },
+      {
+        name: `VGG16`, family: `CNN`, acc: 98.20, paramsM: 14.748, compare: true,
+        classes: {
+          Cyst:   { p: 0.996, r: 0.968, f1: 0.982, auc: 0.99856 },
+          Normal: { p: 0.985, r: 0.973, f1: 0.979, auc: 0.99844 },
+          Stone:  { p: 0.966, r: 0.988, f1: 0.977, auc: 0.99908 },
+          Tumor:  { p: 0.982, r: 0.996, f1: 0.989, auc: 0.99902 }
+        }
+      },
+      {
+        name: `CCT`, family: `ViT`, acc: 96.54, paramsM: 0.407,
+        classes: {
+          Cyst:   { p: 0.968, r: 0.923, f1: 0.945, auc: 0.99605 },
+          Normal: { p: 0.989, r: 0.975, f1: 0.982, auc: 0.99841 },
+          Stone:  { p: 0.940, r: 1.000, f1: 0.969, auc: 0.99924 },
+          Tumor:  { p: 0.964, r: 0.964, f1: 0.964, auc: 0.99723 }
+        }
+      },
+      {
+        name: `EANet`, family: `ViT`, acc: 77.02, paramsM: 0.601,
+        classes: {
+          Cyst:   { p: 0.593, r: 1.000, f1: 0.745, auc: 0.98 },
+          Normal: { p: 0.896, r: 0.848, f1: 0.871, auc: 0.98 },
+          Stone:  { p: 0.845, r: 0.495, f1: 0.624, auc: 0.91 },
+          Tumor:  { p: 0.930, r: 0.777, f1: 0.847, auc: 0.97 }
+        }
+      },
+      {
+        name: `ResNet50`, family: `CNN`, acc: 73.80, paramsM: 23.719,
+        classes: {
+          Cyst:   { p: 0.735, r: 0.641, f1: 0.685, auc: 0.90721 },
+          Normal: { p: 0.770, r: 0.790, f1: 0.780, auc: 0.95069 },
+          Stone:  { p: 0.745, r: 0.692, f1: 0.717, auc: 0.93140 },
+          Tumor:  { p: 0.706, r: 0.827, f1: 0.762, auc: 0.94447 }
+        }
+      },
+      {
+        name: `Inception v3`, family: `CNN`, acc: 61.60, paramsM: 22.327,
+        classes: {
+          Cyst:   { p: 0.645, r: 0.826, f1: 0.724, auc: 0.92689 },
+          Normal: { p: 0.584, r: 0.898, f1: 0.708, auc: 0.90642 },
+          Stone:  { p: 0.568, r: 0.462, f1: 0.509, auc: 0.78185 },
+          Tumor:  { p: 0.760, r: 0.295, f1: 0.425, auc: 0.80290 }
+        }
+      }
+    ];
+
+    const pkCohorts = [
+      { cohort: `Train (n=487)`, lk: 1.00, rk: 0.99, lm: 0.91, rm: 0.93 },
+      { cohort: `Val (n=58)`, lk: 0.99, rk: 0.99, lm: 0.78, rm: 0.77 },
+      { cohort: `Test (n=65)`, lk: 0.99, rk: 0.99, lm: 0.75, rm: 0.83 },
+      { cohort: `External (n=81)`, lk: 0.98, rk: 0.98, lm: 0.70, rm: 0.72 },
+      { cohort: `KiTS21 (n=300)`, lk: 0.96, rk: 0.97, lm: 0.68, rm: 0.64 }
+    ];
+
+    /* =========================================================
+       STATE
+       ========================================================= */
+    let currentDatasetView = 'total';
+    let currentSimStep = 4;
+    let currentProtocol = 'kits';
+    let currentHuCutoff = -30;
+    let currentAaMode = 'detect';
+    let currentClfView = 'overall';
+    let currentPkView = 'seg';
+
+    /* =========================================================
+       1. DATASET SCALE CHART
+       ========================================================= */
+    function setDatasetView(mode) {
+      currentDatasetView = mode;
+      ['total', 'contributed', 'organs'].forEach(function (m) {
+        const id = m === 'total' ? 'btn-ds-total' : (m === 'contributed' ? 'btn-ds-aa' : 'btn-ds-organs');
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle('active', m === mode);
+      });
+      renderDatasetsChart();
+    }
+
+    function renderDatasetsChart() {
+      const container = document.getElementById('chart-datasets');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const data = datasetCatalog.slice().sort(function (a, b) {
+        if (currentDatasetView === 'total') return b.total - a.total;
+        if (currentDatasetView === 'contributed') return b.contributed - a.contributed;
+        return b.organs - a.organs;
+      });
+
+      const margin = { top: 14, right: 86, bottom: 32, left: 168 };
+      const width = 760;
+      const rowH = 26;
+      const height = margin.top + margin.bottom + data.length * rowH;
+
+      const svg = d3.select(container)
+        .append('svg')
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .attr('role', 'img')
+        .attr('aria-label', `Bar chart of abdominal CT datasets`);
+
+      const maxVal = d3.max(data, function (d) {
+        return currentDatasetView === 'total' ? d.total : (currentDatasetView === 'contributed' ? d.contributed : d.organs);
+      }) || 100;
+
+      const x = d3.scaleLinear()
+        .domain([0, maxVal * 1.06])
+        .range([margin.left, width - margin.right]);
+
+      const y = d3.scaleBand()
+        .domain(data.map(function (d) { return d.name; }))
+        .range([margin.top, height - margin.bottom])
+        .padding(0.28);
+
+      // Gridlines
+      const ticks = x.ticks(5);
+      svg.selectAll('.gridline')
+        .data(ticks)
+        .enter()
+        .append('line')
+        .attr('class', 'gridline')
+        .attr('x1', function (d) { return x(d); })
+        .attr('x2', function (d) { return x(d); })
+        .attr('y1', margin.top)
+        .attr('y2', height - margin.bottom);
+
+      // X axis ticks
+      svg.selectAll('.x-tick')
+        .data(ticks)
+        .enter()
+        .append('text')
+        .attr('class', 'axis-tick')
+        .attr('x', function (d) { return x(d); })
+        .attr('y', height - 8)
+        .attr('text-anchor', 'middle')
+        .text(function (d) { return d3.format(',')(d); });
+
+      // Zero baseline
+      svg.append('line')
+        .attr('class', 'baseline')
+        .attr('x1', margin.left)
+        .attr('x2', margin.left)
+        .attr('y1', margin.top)
+        .attr('y2', height - margin.bottom);
+
+      // Bars
+      const rows = svg.selectAll('.ds-row')
+        .data(data)
+        .enter()
+        .append('g')
+        .attr('class', 'ds-row')
+        .style('cursor', 'pointer')
+        .on('mouseenter', function (event, d) {
+          updateDatasetReadout(d);
+        })
+        .on('click', function (event, d) {
+          updateDatasetReadout(d);
+        });
+
+      rows.append('text')
+        .attr('class', function (d) {
+          if (d.focal) return 'label-story';
+          if (d.compare) return 'label-compare';
+          return 'axis-tick';
+        })
+        .attr('x', margin.left - 10)
+        .attr('y', function (d) { return y(d.name) + y.bandwidth() / 2 + 4; })
+        .attr('text-anchor', 'end')
+        .text(function (d) { return d.name; });
+
+      rows.append('rect')
+        .attr('x', margin.left)
+        .attr('y', function (d) { return y(d.name); })
+        .attr('height', y.bandwidth())
+        .attr('width', function (d) {
+          const val = currentDatasetView === 'total' ? d.total : (currentDatasetView === 'contributed' ? d.contributed : d.organs);
+          return Math.max(2, x(val) - margin.left);
+        })
+        .attr('fill', function (d) {
+          if (d.focal) return 'var(--data-1)';
+          if (d.compare) return 'var(--data-2)';
+          return 'var(--data-context)';
+        });
+
+      rows.append('text')
+        .attr('class', function (d) {
+          if (d.focal) return 'label-story';
+          if (d.compare) return 'label-compare';
+          return 'label-context';
+        })
+        .attr('x', function (d) {
+          const val = currentDatasetView === 'total' ? d.total : (currentDatasetView === 'contributed' ? d.contributed : d.organs);
+          return x(val) + 8;
+        })
+        .attr('y', function (d) { return y(d.name) + y.bandwidth() / 2 + 4; })
+        .text(function (d) {
+          const val = currentDatasetView === 'total' ? d.total : (currentDatasetView === 'contributed' ? d.contributed : d.organs);
+          const unit = currentDatasetView === 'organs' ? ' org.' : '';
+          return d3.format(',')(val) + unit;
+        });
+    }
+
+    function updateDatasetReadout(d) {
+      const el = document.getElementById('readout-datasets');
+      if (!el) return;
+      el.textContent = `${d.name}: ${d3.format(',')(d.total)} total CT volumes · ${d3.format(',')(d.contributed)} included in AbdomenAtlas-8K · ${d.organs} annotated organ classes · Origin: ${d.countries}.`;
+    }
+
+    /* =========================================================
+       2. KITS19 INTERACTIVE ANATOMICAL SIMULATOR
+       ========================================================= */
+    function setSimStep(step) {
+      currentSimStep = step;
+      [1, 2, 3, 4].forEach(function (s) {
+        const btn = document.getElementById(`step-btn-${s}`);
+        if (btn) btn.classList.toggle('active', s === step);
+      });
+      renderKitsSim();
+    }
+
+    function setProtocol(proto) {
+      currentProtocol = proto;
+      const b1 = document.getElementById('btn-proto-kits');
+      const b2 = document.getElementById('btn-proto-pkufh');
+      if (b1) b1.classList.toggle('active', proto === 'kits');
+      if (b2) b2.classList.toggle('active', proto === 'pkufh');
+      renderKitsSim();
+    }
+
+    function setHuCutoff(val) {
+      currentHuCutoff = Number(val);
+      const out = document.getElementById('val-hu');
+      if (out) out.textContent = `${currentHuCutoff} HU`;
+      renderKitsSim();
+    }
+
+    function renderKitsSim() {
+      const svgEl = document.getElementById('svg-kits-sim');
+      if (!svgEl) return;
+
+      const chip = document.getElementById('sim-stage-chip');
+      const exp = document.getElementById('sim-explanation');
+      const stageMeta = {
+        1: {
+          chip: `Stage 1 · Manual Contours (∂A, ∂C)`,
+          title: `Stage 1 · Dual Freehand Contours`,
+          text: `Annotators draw ∂A around the entire renal capsule and tumor while carving a concavity to exclude bright hilar vessels, then draw ∂C along the kidney-tumor interface.`
+        },
+        2: {
+          chip: `Stage 2 · HU Threshold (${currentHuCutoff} HU)`,
+          title: `Stage 2 · Hounsfield Unit Fat Removal`,
+          text: `Perinephric and sinus fat sit below −90 HU while parenchyma and tumors exceed 0 HU. At ${currentHuCutoff} HU, ${currentHuCutoff <= -45 ? 'low cutoffs risk retaining noisy border fat voxels' : (currentHuCutoff >= 5 ? 'high cutoffs begin eroding low-attenuation parenchyma or cysts' : 'the −30 HU cutoff cleanly strips perinephric fat')}.`
+        },
+        3: {
+          chip: `Stage 3 · OpenCV Hilum Fill (H_j)`,
+          title: `Stage 3 · Convex Hull Defect Detection`,
+          text: `OpenCV convexHull() and convexityDefects() detect the hilar concavity and draw the closing line H_j, unambiguously absorbing intra-hilar structures into the Kidney mask.`
+        },
+        4: {
+          chip: `Stage 4 · ${currentProtocol === 'kits' ? 'KiTS19 Partition' : 'PKUFH Partition'}`,
+          title: currentProtocol === 'kits' ? `Stage 4 · KiTS19 Ground Truth (0.983 / 0.923 Dice)` : `Stage 4 · PKUFH Sinus-Inclusive Label`,
+          text: currentProtocol === 'kits'
+            ? `KiTS19 removes excess renal sinus fat via the HU threshold while keeping hilar structures inside H_j. Manual agreement: 0.983 Kidney+Tumor Dice, 0.923 Tumor Only.`
+            : `PKUFH labels everything inside the outer renal capsule—including the renal sinus—as kidney. Reconciling this difference was required when testing PKUFH models on KiTS21 (0.96–0.97 kidney, 0.64–0.68 mass Dice).`
+        }
+      };
+
+      const info = stageMeta[currentSimStep];
+      if (chip) chip.textContent = info.chip;
+      if (exp) exp.innerHTML = `<h4>${info.title}</h4><p>${info.text}</p>`;
+
+      const svg = d3.select(svgEl);
+      svg.selectAll('*').remove();
+
+      // Background CT field (perinephric fat -95 HU)
+      svg.append('rect')
+        .attr('x', 0).attr('y', 0).attr('width', 460).attr('height', 360)
+        .attr('fill', 'var(--surface-container)');
+
+      // Subtle HU grid pattern
+      svg.append('text')
+        .attr('x', 16).attr('y', 24)
+        .attr('class', 'axis-tick')
+        .text(`Axial CT schematic · Perinephric fat (< −90 HU)`);
+
+      // Kidney bean outer path with hilar concavity on left-center
+      const kidneyPath = 'M 215 70 C 315 62, 368 132, 355 215 C 344 282, 278 308, 208 292 C 175 284, 165 245, 195 218 C 218 197, 218 162, 194 142 C 166 118, 172 74, 215 70 Z';
+      // Sinus fat pocket inside hilum
+      const sinusPath = 'M 192 146 C 228 148, 245 166, 244 185 C 243 206, 224 222, 192 216 C 209 198, 209 164, 192 146 Z';
+      // Tumor bulge on upper-right lateral cortex
+      const tumorPath = 'M 288 86 C 345 78, 386 118, 376 168 C 366 208, 316 206, 294 176 C 276 150, 274 102, 288 86 Z';
+
+      // Threshold-erosion visual feedback based on HU slider
+      const erosionOpacity = currentHuCutoff > 0 ? 0.55 : (currentHuCutoff < -55 ? 0.92 : 0.78);
+
+      // Show fat noise halo if HU threshold < -55 in stage >= 2
+      if (currentSimStep >= 2 && currentHuCutoff < -55) {
+        svg.append('path')
+          .attr('d', kidneyPath)
+          .attr('fill', 'none')
+          .attr('stroke', 'var(--data-context)')
+          .attr('stroke-width', 14)
+          .attr('stroke-dasharray', '4 3')
+          .attr('opacity', 0.8);
+      }
+
+      // Base anatomical kidney parenchyma
+      let kidneyFill = 'var(--surface-container-high)';
+      if (currentSimStep === 2) kidneyFill = 'color-mix(in srgb, var(--data-2) 22%, var(--background))';
+      if (currentSimStep >= 3) kidneyFill = 'color-mix(in srgb, var(--data-2) 32%, var(--background))';
+
+      svg.append('path')
+        .attr('d', kidneyPath)
+        .attr('fill', kidneyFill)
+        .attr('opacity', currentSimStep >= 2 ? erosionOpacity : 1)
+        .attr('stroke', 'var(--outline)')
+        .attr('stroke-width', 1.2);
+
+      // Renal sinus region
+      const sinusIncluded = currentProtocol === 'pkufh';
+      svg.append('path')
+        .attr('d', sinusPath)
+        .attr('fill', (currentSimStep >= 3 && sinusIncluded) ? 'color-mix(in srgb, var(--data-2) 30%, var(--background))' : 'var(--surface-container)')
+        .attr('stroke', 'var(--outline)')
+        .attr('stroke-dasharray', '3 3')
+        .attr('stroke-width', 1);
+
+      // Tumor mass
+      let tumorFill = 'var(--outline-variant)';
+      if (currentSimStep === 1) tumorFill = 'color-mix(in srgb, var(--data-1) 18%, var(--background))';
+      if (currentSimStep >= 2) tumorFill = 'color-mix(in srgb, var(--data-1) 42%, var(--background))';
+
+      svg.append('path')
+        .attr('d', tumorPath)
+        .attr('fill', tumorFill)
+        .attr('stroke', 'var(--data-1)')
+        .attr('stroke-width', currentSimStep >= 1 ? 2 : 1);
+
+      // Intra-hilar vessels (bright ureter & renal artery/vein)
+      svg.append('circle').attr('cx', 165).attr('cy', 172).attr('r', 10)
+        .attr('fill', currentSimStep >= 3 ? 'color-mix(in srgb, var(--data-2) 45%, var(--background))' : 'var(--on-surface-variant)')
+        .attr('opacity', 0.85);
+      svg.append('circle').attr('cx', 176).attr('cy', 194).attr('r', 8)
+        .attr('fill', currentSimStep >= 3 ? 'color-mix(in srgb, var(--data-2) 45%, var(--background))' : 'var(--on-surface-variant)')
+        .attr('opacity', 0.85);
+
+      // Stage 1/2 contours
+      if (currentSimStep >= 1) {
+        // Outer contour ∂A
+        svg.append('path')
+          .attr('d', 'M 215 70 C 315 62, 340 90, 355 110 C 388 122, 382 174, 356 205 C 344 282, 278 308, 208 292 C 175 284, 165 245, 195 218 C 218 197, 218 162, 194 142 C 166 118, 172 74, 215 70 Z')
+          .attr('fill', 'none')
+          .attr('stroke', 'var(--secondary)')
+          .attr('stroke-width', 2.2)
+          .attr('stroke-dasharray', currentSimStep === 1 ? 'none' : '5 3');
+
+        // Tumor interface contour ∂C
+        svg.append('path')
+          .attr('d', tumorPath)
+          .attr('fill', 'none')
+          .attr('stroke', 'var(--data-1)')
+          .attr('stroke-width', 2.5);
+      }
+
+      // Stage 3+: Hilum line H_j spanning concavity
+      if (currentSimStep >= 3) {
+        svg.append('line')
+          .attr('x1', 180).attr('y1', 124)
+          .attr('x2', 178).attr('y2', 238)
+          .attr('stroke', 'var(--on-surface)')
+          .attr('stroke-width', 2.5);
+
+        svg.append('line').attr('class', 'annotation-line').attr('x1', 179).attr('y1', 180).attr('x2', 95).attr('y2', 180);
+        svg.append('text').attr('class', 'axis-tick').attr('x', 16).attr('y', 176).text(`H_j hilum fill`);
+        svg.append('text').attr('class', 'axis-tick').attr('x', 16).attr('y', 192).text(`(convexHull)`);
+      }
+
+      // Direct labels
+      svg.append('line').attr('class', 'annotation-line').attr('x1', 355).attr('y1', 126).attr('x2', 392).attr('y2', 98);
+      svg.append('text').attr('class', 'label-story').attr('x', 330).attr('y', 88).text(`Tumor (T_j)`);
+
+      svg.append('line').attr('class', 'annotation-line').attr('x1', 280).attr('y1', 250).attr('x2', 340).attr('y2', 285);
+      svg.append('text').attr('class', 'label-compare').attr('x', 344).attr('y', 290).text(`Kidney (K_j)`);
+
+      svg.append('text').attr('class', 'axis-tick').attr('x', 16).attr('y', 342)
+        .text(currentProtocol === 'kits' ? `Sinus fat: excluded if HU < ${currentHuCutoff}` : `PKUFH: renal sinus included inside kidney mask`);
+    }
+
+    /* =========================================================
+       3. ABDOMENATLAS-8K INTERACTIVE CHART
+       ========================================================= */
+    function setAaMode(mode) {
+      currentAaMode = mode;
+      ['detect', 'gain', 'gen'].forEach(function (m) {
+        const btn = document.getElementById(`btn-aa-${m}`);
+        if (btn) btn.classList.toggle('active', m === mode);
+      });
+      renderAaChart();
+    }
+
+    function renderAaChart() {
+      const container = document.getElementById('chart-abdomenatlas');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const width = 760;
+
+      if (currentAaMode === 'detect') {
+        const margin = { top: 26, right: 64, bottom: 36, left: 132 };
+        const rowH = 32;
+        const height = margin.top + margin.bottom + aaOrgans.length * rowH;
+
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${width} ${height}`)
+          .attr('role', 'img')
+          .attr('aria-label', `Attention map sensitivity and precision across nine organs`);
+
+        const x = d3.scaleLinear().domain([0.5, 1.04]).range([margin.left, width - margin.right]);
+        const y = d3.scaleBand().domain(aaOrgans.map(function (d) { return d.organ; })).range([margin.top, height - margin.bottom]).padding(0.2);
+
+        const ticks = [0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+        svg.selectAll('.gridline').data(ticks).enter().append('line')
+          .attr('class', 'gridline')
+          .attr('x1', function (d) { return x(d); }).attr('x2', function (d) { return x(d); })
+          .attr('y1', margin.top).attr('y2', height - margin.bottom);
+
+        svg.selectAll('.x-tick').data(ticks).enter().append('text')
+          .attr('class', 'axis-tick')
+          .attr('x', function (d) { return x(d); }).attr('y', height - 10)
+          .attr('text-anchor', 'middle').text(function (d) { return d.toFixed(1); });
+
+        // Direct legend header
+        svg.append('circle').attr('cx', margin.left + 8).attr('cy', 12).attr('r', 5).attr('fill', 'var(--data-1)');
+        svg.append('text').attr('class', 'label-story').attr('x', margin.left + 18).attr('y', 16).text(`Sensitivity (mean 0.93)`);
+        svg.append('circle').attr('cx', margin.left + 210).attr('cy', 12).attr('r', 5).attr('fill', 'var(--data-2)');
+        svg.append('text').attr('class', 'label-compare').attr('x', margin.left + 220).attr('y', 16).text(`Precision (mean 0.81)`);
+
+        const rows = svg.selectAll('.aa-row').data(aaOrgans).enter().append('g')
+          .style('cursor', 'pointer')
+          .on('mouseenter', function (e, d) {
+            const r = document.getElementById('readout-aa');
+            if (r) r.textContent = `${d.organ}: Attention Map Sensitivity = ${d.sens.toFixed(2)}, Precision = ${d.prec.toFixed(2)} on 1,000 unseen JHH scans.`;
+          });
+
+        rows.append('text')
+          .attr('class', function (d) { return d.focal ? 'label-story' : 'axis-tick'; })
+          .attr('x', margin.left - 10)
+          .attr('y', function (d) { return y(d.organ) + y.bandwidth() / 2 + 4; })
+          .attr('text-anchor', 'end')
+          .text(function (d) { return d.organ; });
+
+        // Connecting dumbbell line
+        rows.append('line')
+          .attr('x1', function (d) { return x(Math.min(d.sens, d.prec)); })
+          .attr('x2', function (d) { return x(Math.max(d.sens, d.prec)); })
+          .attr('y1', function (d) { return y(d.organ) + y.bandwidth() / 2; })
+          .attr('y2', function (d) { return y(d.organ) + y.bandwidth() / 2; })
+          .attr('stroke', 'var(--outline-variant)')
+          .attr('stroke-width', 2);
+
+        rows.append('circle')
+          .attr('cx', function (d) { return x(d.prec); })
+          .attr('cy', function (d) { return y(d.organ) + y.bandwidth() / 2; })
+          .attr('r', 5.5)
+          .attr('fill', 'var(--data-2)');
+
+        rows.append('circle')
+          .attr('cx', function (d) { return x(d.sens); })
+          .attr('cy', function (d) { return y(d.organ) + y.bandwidth() / 2; })
+          .attr('r', 6)
+          .attr('fill', 'var(--data-1)');
+
+        rows.append('text')
+          .attr('class', 'axis-tick')
+          .attr('x', function (d) { return x(Math.max(d.sens, d.prec)) + 10; })
+          .attr('y', function (d) { return y(d.organ) + y.bandwidth() / 2 + 4; })
+          .text(function (d) { return `${d.sens.toFixed(2)} / ${d.prec.toFixed(2)}`; });
+
+      } else if (currentAaMode === 'gain') {
+        const gainOrgans = aaOrgans.filter(function (d) { return d.s2 !== null; });
+        const margin = { top: 28, right: 120, bottom: 36, left: 60 };
+        const height = 360;
+
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${width} ${height}`)
+          .attr('role', 'img')
+          .attr('aria-label', `Dice improvement across active learning steps`);
+
+        const steps = [`Before revising`, `After Step #1`, `After Step #2`];
+        const x = d3.scalePoint().domain(steps).range([margin.left, width - margin.right]).padding(0.15);
+        const y = d3.scaleLinear().domain([70, 98]).range([height - margin.bottom, margin.top]);
+
+        [70, 75, 80, 85, 90, 95].forEach(function (t) {
+          svg.append('line').attr('class', 'gridline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(t)).attr('y2', y(t));
+          svg.append('text').attr('class', 'axis-tick').attr('x', margin.left - 10).attr('y', y(t) + 4).attr('text-anchor', 'end').text(`${t}%`);
+        });
+
+        svg.append('line').attr('class', 'baseline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(70)).attr('y2', y(70));
+
+        steps.forEach(function (st) {
+          svg.append('text').attr('class', 'axis-tick').attr('x', x(st)).attr('y', height - 10).attr('text-anchor', 'middle').text(st);
+        });
+
+        const line = d3.line().x(function (p) { return x(p.step); }).y(function (p) { return y(p.val); });
+
+        gainOrgans.forEach(function (d) {
+          const isAorta = d.organ === `Aorta`;
+          const isKidney = d.organ === `Right Kidney` || d.organ === `Left Kidney`;
+          const pts = [
+            { step: `Before revising`, val: d.b0 },
+            { step: `After Step #1`, val: d.s1 },
+            { step: `After Step #2`, val: d.s2 }
+          ];
+          const cls = isAorta ? 'series-story' : (isKidney ? 'series-compare' : 'series-context');
+
+          svg.append('path')
+            .datum(pts)
+            .attr('class', cls)
+            .attr('d', line)
+            .style('cursor', 'pointer')
+            .on('mouseenter', function () {
+              const r = document.getElementById('readout-aa');
+              if (r) r.textContent = `${d.organ}: mDSC rose from ${d.b0}% (before) → ${d.s1}% (Step #1) → ${d.s2}% (Step #2).`;
+            });
+
+          if (isAorta || d.organ === `Right Kidney` || d.organ === `Postcava (IVC)` || d.organ === `Liver`) {
+            svg.append('circle')
+              .attr('cx', x(`After Step #2`))
+              .attr('cy', y(d.s2))
+              .attr('r', isAorta ? 4.5 : 3.5)
+              .attr('fill', isAorta ? 'var(--data-1)' : (isKidney ? 'var(--data-2)' : 'var(--on-surface-variant)'));
+
+            svg.append('text')
+              .attr('class', isAorta ? 'label-story' : (isKidney ? 'label-compare' : 'label-context'))
+              .attr('x', x(`After Step #2`) + 10)
+              .attr('y', y(d.s2) + 4)
+              .text(`${d.organ} (${d.s2}%)`);
+          }
+        });
+
+      } else {
+        const margin = { top: 28, right: 40, bottom: 44, left: 60 };
+        const height = 340;
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${width} ${height}`)
+          .attr('role', 'img')
+          .attr('aria-label', `AbdomenAtlas-8K vs JHH generalization benchmark`);
+
+        const x0 = d3.scaleBand().domain(aaBenchmark.map(function (d) { return d.model; })).range([margin.left, width - margin.right]).padding(0.32);
+        const x1 = d3.scaleBand().domain(['jhh', 'aa']).range([0, x0.bandwidth()]).padding(0.12);
+        const y = d3.scaleLinear().domain([70, 92]).range([height - margin.bottom, margin.top]);
+
+        [70, 75, 80, 85, 90].forEach(function (t) {
+          svg.append('line').attr('class', 'gridline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(t)).attr('y2', y(t));
+          svg.append('text').attr('class', 'axis-tick').attr('x', margin.left - 10).attr('y', y(t) + 4).attr('text-anchor', 'end').text(`${t}%`);
+        });
+        svg.append('line').attr('class', 'baseline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(70)).attr('y2', y(70));
+
+        // Direct legend
+        svg.append('rect').attr('x', margin.left).attr('y', 6).attr('width', 12).attr('height', 12).attr('fill', 'var(--data-1)');
+        svg.append('text').attr('class', 'label-story').attr('x', margin.left + 18).attr('y', 16).text(`Trained on AbdomenAtlas-8K (public)`);
+        svg.append('rect').attr('x', margin.left + 310).attr('y', 6).attr('width', 12).attr('height', 12).attr('fill', 'var(--data-context)');
+        svg.append('text').attr('class', 'label-context').attr('x', margin.left + 328).attr('y', 16).text(`Trained on JHH (private)`);
+
+        const grp = svg.selectAll('.bm-grp').data(aaBenchmark).enter().append('g')
+          .attr('transform', function (d) { return `translate(${x0(d.model)},0)`; })
+          .style('cursor', 'pointer')
+          .on('mouseenter', function (e, d) {
+            const r = document.getElementById('readout-aa');
+            if (r) r.textContent = `${d.model} tested on unseen JHH (N=5,282): Trained on AbdomenAtlas-8K = ${d.aaDsc}% mDSC (${d.aaNsd}% mNSD) vs. Trained on JHH = ${d.jhhDsc}% mDSC (${d.jhhNsd}% mNSD).`;
+          });
+
+        grp.append('rect')
+          .attr('x', x1('jhh')).attr('y', function (d) { return y(d.jhhDsc); })
+          .attr('width', x1.bandwidth()).attr('height', function (d) { return y(70) - y(d.jhhDsc); })
+          .attr('fill', 'var(--data-context)');
+
+        grp.append('rect')
+          .attr('x', x1('aa')).attr('y', function (d) { return y(d.aaDsc); })
+          .attr('width', x1.bandwidth()).attr('height', function (d) { return y(70) - y(d.aaDsc); })
+          .attr('fill', 'var(--data-1)');
+
+        grp.append('text').attr('class', 'axis-tick')
+          .attr('x', x1('jhh') + x1.bandwidth() / 2).attr('y', function (d) { return y(d.jhhDsc) - 6; })
+          .attr('text-anchor', 'middle').text(function (d) { return `${d.jhhDsc}%`; });
+
+        grp.append('text').attr('class', 'label-story')
+          .attr('x', x1('aa') + x1.bandwidth() / 2).attr('y', function (d) { return y(d.aaDsc) - 6; })
+          .attr('text-anchor', 'middle').text(function (d) { return `${d.aaDsc}%`; });
+
+        grp.append('text').attr('class', 'axis-tick')
+          .attr('x', x0.bandwidth() / 2).attr('y', height - 12)
+          .attr('text-anchor', 'middle').text(function (d) { return d.model; });
+      }
+    }
+
+    /* =========================================================
+       4. DHAKA CT DATASET 6-MODEL CHART
+       ========================================================= */
+    function setClfView(view) {
+      currentClfView = view;
+      const b1 = document.getElementById('btn-clf-overall');
+      const b2 = document.getElementById('btn-clf-class');
+      const filterWrap = document.getElementById('clf-class-filter-wrap');
+      if (b1) b1.classList.toggle('active', view === 'overall');
+      if (b2) b2.classList.toggle('active', view === 'byclass');
+      if (filterWrap) filterWrap.style.display = view === 'byclass' ? 'flex' : 'none';
+      updateClfChart();
+    }
+
+    function updateClfChart() {
+      const container = document.getElementById('chart-dhaka');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const width = 760;
+
+      if (currentClfView === 'overall') {
+        const margin = { top: 24, right: 80, bottom: 44, left: 60 };
+        const height = 340;
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${width} ${height}`)
+          .attr('role', 'img')
+          .attr('aria-label', `Accuracy vs parameter count across six models`);
+
+        const x = d3.scaleLinear().domain([0, 26]).range([margin.left, width - margin.right]);
+        const y = d3.scaleLinear().domain([55, 102]).range([height - margin.bottom, margin.top]);
+
+        [60, 70, 80, 90, 100].forEach(function (t) {
+          svg.append('line').attr('class', 'gridline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(t)).attr('y2', y(t));
+          svg.append('text').attr('class', 'axis-tick').attr('x', margin.left - 10).attr('y', y(t) + 4).attr('text-anchor', 'end').text(`${t}%`);
+        });
+        [0, 5, 10, 15, 20, 25].forEach(function (t) {
+          svg.append('text').attr('class', 'axis-tick').attr('x', x(t)).attr('y', height - 10).attr('text-anchor', 'middle').text(`${t}M`);
+        });
+        svg.append('line').attr('class', 'baseline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(55)).attr('y2', y(55));
+        svg.append('text').attr('class', 'axis-tick').attr('x', width - margin.right).attr('y', height - 10).attr('text-anchor', 'end').text(`Total parameters (millions)`);
+
+        const pts = svg.selectAll('.pt').data(dhakaModels).enter().append('g')
+          .style('cursor', 'pointer')
+          .on('mouseenter', function (e, d) {
+            const r = document.getElementById('readout-dhaka');
+            if (r) r.textContent = `${d.name} (${d.family}): ${d.acc.toFixed(2)}% overall accuracy · ${d.paramsM.toFixed(2)}M total parameters · Tumor F1 = ${d.classes.Tumor.f1.toFixed(3)}.`;
+          });
+
+        pts.append('circle')
+          .attr('cx', function (d) { return x(d.paramsM); })
+          .attr('cy', function (d) { return y(d.acc); })
+          .attr('r', function (d) { return d.focal ? 8 : (d.compare ? 7 : 6); })
+          .attr('fill', function (d) { return d.focal ? 'var(--data-1)' : (d.compare ? 'var(--data-2)' : 'var(--data-context)'); })
+          .attr('stroke', 'var(--on-surface)')
+          .attr('stroke-width', function (d) { return d.focal || d.compare ? 1.5 : 0.8; });
+
+        pts.append('text')
+          .attr('class', function (d) { return d.focal ? 'label-story' : (d.compare ? 'label-compare' : 'axis-tick'); })
+          .attr('x', function (d) { return x(d.paramsM) + 12; })
+          .attr('y', function (d) {
+            if (d.name === `CCT`) return y(d.acc) + 14;
+            if (d.name === `EANet`) return y(d.acc) + 4;
+            return y(d.acc) + 4;
+          })
+          .text(function (d) { return `${d.name} (${d.acc.toFixed(1)}%)`; });
+
+      } else {
+        const sel = document.getElementById('select-pathology');
+        const clsName = sel ? sel.value : 'Tumor';
+
+        const margin = { top: 28, right: 60, bottom: 36, left: 146 };
+        const rowH = 44;
+        const height = margin.top + margin.bottom + dhakaModels.length * rowH;
+
+        const svg = d3.select(container).append('svg')
+          .attr('viewBox', `0 0 ${width} ${height}`)
+          .attr('role', 'img')
+          .attr('aria-label', `Per-class precision, recall, and F1 for ${clsName}`);
+
+        const x = d3.scaleLinear().domain([0, 1.05]).range([margin.left, width - margin.right]);
+        const y = d3.scaleBand().domain(dhakaModels.map(function (d) { return d.name; })).range([margin.top, height - margin.bottom]).padding(0.28);
+
+        [0, 0.25, 0.5, 0.75, 1.0].forEach(function (t) {
+          svg.append('line').attr('class', 'gridline').attr('x1', x(t)).attr('x2', x(t)).attr('y1', margin.top).attr('y2', height - margin.bottom);
+          svg.append('text').attr('class', 'axis-tick').attr('x', x(t)).attr('y', height - 10).attr('text-anchor', 'middle').text(t.toFixed(2));
+        });
+        svg.append('line').attr('class', 'baseline').attr('x1', margin.left).attr('x2', margin.left).attr('y1', margin.top).attr('y2', height - margin.bottom);
+
+        // Legend
+        svg.append('rect').attr('x', margin.left).attr('y', 6).attr('width', 12).attr('height', 10).attr('fill', 'var(--data-1)');
+        svg.append('text').attr('class', 'label-story').attr('x', margin.left + 16).attr('y', 15).text(`Recall (Sensitivity)`);
+        svg.append('rect').attr('x', margin.left + 185).attr('y', 6).attr('width', 12).attr('height', 10).attr('fill', 'var(--data-2)');
+        svg.append('text').attr('class', 'label-compare').attr('x', margin.left + 201).attr('y', 15).text(`Precision (PPV)`);
+
+        const rows = svg.selectAll('.clf-row').data(dhakaModels).enter().append('g')
+          .style('cursor', 'pointer')
+          .on('mouseenter', function (e, d) {
+            const m = d.classes[clsName];
+            const r = document.getElementById('readout-dhaka');
+            if (r) r.textContent = `${d.name} on ${clsName}: Precision = ${m.p.toFixed(3)}, Recall = ${m.r.toFixed(3)}, F1 = ${m.f1.toFixed(3)}, AUC = ${m.auc.toFixed(5)}.`;
+          });
+
+        rows.append('text')
+          .attr('class', function (d) { return d.focal ? 'label-story' : 'axis-tick'; })
+          .attr('x', margin.left - 10)
+          .attr('y', function (d) { return y(d.name) + y.bandwidth() / 2 + 4; })
+          .attr('text-anchor', 'end')
+          .text(function (d) { return d.name; });
+
+        rows.append('rect')
+          .attr('x', margin.left)
+          .attr('y', function (d) { return y(d.name); })
+          .attr('height', y.bandwidth() * 0.46)
+          .attr('width', function (d) { return x(d.classes[clsName].r) - margin.left; })
+          .attr('fill', 'var(--data-1)');
+
+        rows.append('rect')
+          .attr('x', margin.left)
+          .attr('y', function (d) { return y(d.name) + y.bandwidth() * 0.52; })
+          .attr('height', y.bandwidth() * 0.46)
+          .attr('width', function (d) { return x(d.classes[clsName].p) - margin.left; })
+          .attr('fill', 'var(--data-2)');
+
+        rows.append('text')
+          .attr('class', 'axis-tick')
+          .attr('x', function (d) { return x(Math.max(d.classes[clsName].r, d.classes[clsName].p)) + 8; })
+          .attr('y', function (d) { return y(d.name) + y.bandwidth() / 2 + 4; })
+          .text(function (d) { return `F1 ${d.classes[clsName].f1.toFixed(3)}`; });
+      }
+    }
+
+    /* =========================================================
+       5. PKUFH 3D CASCADE & FALSE POSITIVE CHART
+       ========================================================= */
+    function setPkView(view) {
+      currentPkView = view;
+      ['seg', 'cm', 'fpr'].forEach(function (v) {
+        const btn = document.getElementById(`btn-pk-${v}`);
+        const panel = document.getElementById(`pk-panel-${v}`);
+        if (btn) btn.classList.toggle('active', v === view);
+        if (panel) panel.style.display = v === view ? 'block' : 'none';
+      });
+      if (view === 'seg') renderPkSegChart();
+      if (view === 'fpr') renderFprChart();
+    }
+
+    function renderPkSegChart() {
+      const container = document.getElementById('chart-pkufh');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const width = 760;
+      const height = 340;
+      const margin = { top: 26, right: 170, bottom: 40, left: 60 };
+
+      const svg = d3.select(container).append('svg')
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .attr('role', 'img')
+        .attr('aria-label', `Dice score across training, test, external, and KiTS21 cohorts`);
+
+      const x = d3.scalePoint().domain(pkCohorts.map(function (d) { return d.cohort; })).range([margin.left, width - margin.right]).padding(0.15);
+      const y = d3.scaleLinear().domain([0.55, 1.03]).range([height - margin.bottom, margin.top]);
+
+      [0.6, 0.7, 0.8, 0.9, 1.0].forEach(function (t) {
+        svg.append('line').attr('class', 'gridline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(t)).attr('y2', y(t));
+        svg.append('text').attr('class', 'axis-tick').attr('x', margin.left - 10).attr('y', y(t) + 4).attr('text-anchor', 'end').text(t.toFixed(2));
+      });
+      svg.append('line').attr('class', 'baseline').attr('x1', margin.left).attr('x2', width - margin.right).attr('y1', y(0.55)).attr('y2', y(0.55));
+
+      pkCohorts.forEach(function (d) {
+        svg.append('text').attr('class', 'axis-tick').attr('x', x(d.cohort)).attr('y', height - 12).attr('text-anchor', 'middle').text(d.cohort);
+      });
+
+      const seriesDefs = [
+        { key: 'lk', label: `Left kidney (0.96 KiTS21)`, cls: 'series-context', lblCls: 'label-context', color: 'var(--data-context)' },
+        { key: 'rk', label: `Right kidney (0.97 KiTS21)`, cls: 'series-compare', lblCls: 'label-compare', color: 'var(--data-2)' },
+        { key: 'lm', label: `Left mass (0.68 KiTS21)`, cls: 'series-context', lblCls: 'label-context', color: 'var(--data-context)' },
+        { key: 'rm', label: `Right mass (0.64 KiTS21)`, cls: 'series-story', lblCls: 'label-story', color: 'var(--data-1)' }
+      ];
+
+      seriesDefs.forEach(function (s) {
+        const line = d3.line().x(function (d) { return x(d.cohort); }).y(function (d) { return y(d[s.key]); });
+        svg.append('path').datum(pkCohorts).attr('class', s.cls).attr('d', line);
+
+        svg.selectAll(`.dot-${s.key}`).data(pkCohorts).enter().append('circle')
+          .attr('cx', function (d) { return x(d.cohort); })
+          .attr('cy', function (d) { return y(d[s.key]); })
+          .attr('r', s.key === 'rm' ? 5 : 4)
+          .attr('fill', s.color)
+          .style('cursor', 'pointer')
+          .on('mouseenter', function (e, d) {
+            const r = document.getElementById('readout-pkufh');
+            if (r) r.textContent = `${d.cohort}: Left Kidney ${d.lk.toFixed(2)}, Right Kidney ${d.rk.toFixed(2)}, Left Mass ${d.lm.toFixed(2)}, Right Mass ${d.rm.toFixed(2)}.`;
+          });
+
+        const last = pkCohorts[pkCohorts.length - 1];
+        const yOffset = s.key === 'lk' ? 8 : (s.key === 'rk' ? -4 : (s.key === 'lm' ? -2 : 10));
+        svg.append('text')
+          .attr('class', s.lblCls)
+          .attr('x', x(last.cohort) + 10)
+          .attr('y', y(last[s.key]) + yOffset)
+          .text(s.label);
+      });
+    }
+
+    function renderFprChart() {
+      const container = document.getElementById('chart-fpr');
+      if (!container) return;
+      container.innerHTML = '';
+
+      const fprData = [
+        { label: `Venous phase vessels`, fpr: 11.83, focal: true },
+        { label: `Overall (37 / 392 tumor-free CTs)`, fpr: 9.40, compare: true },
+        { label: `Arterial phase vessels`, fpr: 4.60, focal: false }
+      ];
+
+      const width = 760;
+      const height = 250;
+      const margin = { top: 24, right: 80, bottom: 36, left: 240 };
+
+      const svg = d3.select(container).append('svg')
+        .attr('viewBox', `0 0 ${width} ${height}`)
+        .attr('role', 'img')
+        .attr('aria-label', `Kidney tumor pseudo-label false positive rate by contrast phase`);
+
+      const x = d3.scaleLinear().domain([0, 14]).range([margin.left, width - margin.right]);
+      const y = d3.scaleBand().domain(fprData.map(function (d) { return d.label; })).range([margin.top, height - margin.bottom]).padding(0.35);
+
+      [0, 3, 6, 9, 12].forEach(function (t) {
+        svg.append('line').attr('class', 'gridline').attr('x1', x(t)).attr('x2', x(t)).attr('y1', margin.top).attr('y2', height - margin.bottom);
+        svg.append('text').attr('class', 'axis-tick').attr('x', x(t)).attr('y', height - 10).attr('text-anchor', 'middle').text(`${t}%`);
+      });
+      svg.append('line').attr('class', 'baseline').attr('x1', margin.left).attr('x2', margin.left).attr('y1', margin.top).attr('y2', height - margin.bottom);
+
+      const rows = svg.selectAll('.fpr-row').data(fprData).enter().append('g');
+
+      rows.append('text')
+        .attr('class', function (d) { return d.focal ? 'label-story' : (d.compare ? 'label-compare' : 'axis-tick'); })
+        .attr('x', margin.left - 12)
+        .attr('y', function (d) { return y(d.label) + y.bandwidth() / 2 + 4; })
+        .attr('text-anchor', 'end')
+        .text(function (d) { return d.label; });
+
+      rows.append('rect')
+        .attr('x', margin.left)
+        .attr('y', function (d) { return y(d.label); })
+        .attr('height', y.bandwidth())
+        .attr('width', function (d) { return x(d.fpr) - margin.left; })
+        .attr('fill', function (d) { return d.focal ? 'var(--data-1)' : (d.compare ? 'var(--data-2)' : 'var(--data-context)'); });
+
+      rows.append('text')
+        .attr('class', function (d) { return d.focal ? 'label-story' : (d.compare ? 'label-compare' : 'axis-tick'); })
+        .attr('x', function (d) { return x(d.fpr) + 10; })
+        .attr('y', function (d) { return y(d.label) + y.bandwidth() / 2 + 4; })
+        .text(function (d) { return `${d.fpr.toFixed(2)}% FPR`; });
+    }
+
+    /* =========================================================
+       INIT & SCROLL REVEAL
+       ========================================================= */
+    document.addEventListener('DOMContentLoaded', function () {
+      renderDatasetsChart();
+      renderKitsSim();
+      renderAaChart();
+      updateClfChart();
+      renderPkSegChart();
+
+      const reveals = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('visible');
+              observer.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        reveals.forEach(function (el) { observer.observe(el); });
+      } else {
+        reveals.forEach(function (el) { el.classList.add('visible'); });
+      }
+    });
+  </script>
+</body>
+</html>

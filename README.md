@@ -1,6 +1,6 @@
 # QPAIN-2027-Audit
 
-# Title: Auditing the Clinical Readiness of AI Diagnostics in Low-Resource Settings: A Domain Shift and Edge-Deployment Study 
+# Auditing the Clinical Readiness of AI Diagnostics in Low-Resource Settings: A Domain Shift and Edge-Deployment Study 
 
 The Profile
 The Deliverable: A 4-6 page IEEE double-blind conference paper.
